@@ -28,6 +28,16 @@
  *       "value": 25,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -46,6 +56,7 @@ import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservat
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator.Result;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator.ResultBean;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.SimpleStorageReservation;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.docker.bind.DockerBindMountStorageReservationEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.docker.volume.DockerVolumeMountStorageReservationEntityFactory;
@@ -257,6 +268,9 @@ implements DockerDataStorageLinker
                 return 0L;
                 }
             };
+        result.setStorageClass(
+            StorageClass.BIND
+            );
                 
         context.addStorageValidatorResult(  
             result
@@ -316,6 +330,9 @@ implements DockerDataStorageLinker
                 return 0L;
                 }
             };
+        result.setStorageClass(
+            StorageClass.VOLUME
+            );
                 
         context.addStorageValidatorResult(  
             result

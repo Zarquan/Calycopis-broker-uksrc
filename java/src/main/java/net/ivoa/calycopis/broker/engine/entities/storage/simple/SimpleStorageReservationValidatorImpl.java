@@ -47,6 +47,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -59,6 +69,7 @@ import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionS
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidatorImpl;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.functional.validator.Validator;
 import net.ivoa.calycopis.broker.engine.functional.validator.ValidatorTools;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractStorageResource;
@@ -175,6 +186,13 @@ implements SimpleStorageReservationValidator
                         );
                     }
                 };
+            //
+            // Explicit and auto-created simple storage is broker-managed
+            // volume storage. Bind storage comes from the Docker file://
+            // data linker, which sets its own class.
+            result.setStorageClass(
+                StorageClass.VOLUME
+                );
             //
             // Register the validated result, so that the context knows which
             // storage resources to build. Without this the offer builder has no

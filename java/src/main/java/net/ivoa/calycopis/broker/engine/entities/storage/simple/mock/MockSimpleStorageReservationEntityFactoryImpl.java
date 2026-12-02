@@ -9,6 +9,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -20,6 +30,7 @@ import net.ivoa.calycopis.broker.engine.entities.component.AbstractEntityReposit
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.SimpleStorageReservationEntityFactoryImpl;
 
 /**
@@ -36,10 +47,12 @@ implements MockSimpleStorageReservationEntityFactory
      * 
      */
     public MockSimpleStorageReservationEntityFactoryImpl(
-        final AbstractEntityRepository<AbstractStorageReservationEntity> repository
+        final AbstractEntityRepository<AbstractStorageReservationEntity> repository,
+        final SimpleStorageResourcePoolEntityFactory poolFactory
         ){
         super(
-            repository
+            repository,
+            poolFactory
             );
         }
 
@@ -48,6 +61,9 @@ implements MockSimpleStorageReservationEntityFactory
         final SimpleExecutionSessionEntity session,
         final AbstractStorageReservationValidator.Result result
         ){
+        this.resolveDefaultPool(
+            result
+            );
         MockSimpleStorageReservationEntity entity = this.repository.save(
             new MockSimpleStorageReservationEntity(
                 session,

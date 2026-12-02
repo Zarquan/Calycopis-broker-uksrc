@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -37,18 +47,24 @@ package net.ivoa.calycopis.broker.engine.entities.storage.pool;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 import lombok.extern.slf4j.Slf4j;
 
 import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
+import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 
 /**
  * The abstract tier of the storage pool entity family.
@@ -176,6 +192,27 @@ implements AbstractStorageResourcePool
     public StorageClass getStorageClass()
         {
         return this.storageClass;
+        }
+
+    @OneToMany(
+        mappedBy = "pool",
+        fetch = FetchType.LAZY
+        )
+    private List<AbstractStorageReservationEntity> reservations = new ArrayList<AbstractStorageReservationEntity>();
+    @Override
+    public Iterable<AbstractStorageReservation> getReservations()
+        {
+        List<AbstractStorageReservation> live = new ArrayList<AbstractStorageReservation>();
+        for (AbstractStorageReservationEntity reservation : this.reservations)
+            {
+            if (reservation.getSession().isLive())
+                {
+                live.add(
+                    reservation
+                    );
+                }
+            }
+        return live;
         }
 
     @Override

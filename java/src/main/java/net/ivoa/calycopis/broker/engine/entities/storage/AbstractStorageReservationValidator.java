@@ -28,6 +28,16 @@
  *       "value": 1,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -40,6 +50,8 @@ import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceValidator;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.functional.validator.Validator;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractStorageResource;
 
@@ -70,6 +82,30 @@ extends Validator<IvoaAbstractStorageResource, AbstractStorageReservationEntity>
          * 
          */
         public List<AbstractDataResourceValidator.Result> getDataResourceResults();
+
+        /**
+         * Get the storage class this result was validated for.
+         *
+         */
+        public StorageClass getStorageClass();
+
+        /**
+         * Set the storage class this result was validated for.
+         *
+         */
+        public void setStorageClass(final StorageClass storageClass);
+
+        /**
+         * Get the storage pool this result will be built under.
+         *
+         */
+        public AbstractStorageResourcePoolEntity getPool();
+
+        /**
+         * Set the storage pool this result will be built under.
+         *
+         */
+        public void setPool(final AbstractStorageResourcePoolEntity pool);
 
         }
 
@@ -119,6 +155,30 @@ extends Validator<IvoaAbstractStorageResource, AbstractStorageReservationEntity>
         public List<AbstractDataResourceValidator.Result> getDataResourceResults()
             {
             return this.dataResourceResults;
+            }
+
+        private StorageClass storageClass = StorageClass.DEFAULT;
+        @Override
+        public StorageClass getStorageClass()
+            {
+            return this.storageClass;
+            }
+        @Override
+        public void setStorageClass(final StorageClass storageClass)
+            {
+            this.storageClass = storageClass;
+            }
+
+        private AbstractStorageResourcePoolEntity pool = null;
+        @Override
+        public AbstractStorageResourcePoolEntity getPool()
+            {
+            return this.pool;
+            }
+        @Override
+        public void setPool(final AbstractStorageResourcePoolEntity pool)
+            {
+            this.pool = pool;
             }
         }   
     }

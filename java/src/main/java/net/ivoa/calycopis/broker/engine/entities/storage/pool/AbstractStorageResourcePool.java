@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -36,6 +46,7 @@
 package net.ivoa.calycopis.broker.engine.entities.storage.pool;
 
 import net.ivoa.calycopis.broker.engine.entities.component.Component;
+import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
 
 /**
  * A named source of storage capacity for one storage class.
@@ -89,5 +100,15 @@ extends Component
      *
      */
     public StorageClass getStorageClass();
+
+    /**
+     * Get the live storage reservations made from this pool.
+     *
+     * A reservation is live while its session holds capacity, which is the
+     * same set of phases the booking query counts. Terminal reservations stay
+     * in the database but are not part of this view.
+     *
+     */
+    public Iterable<AbstractStorageReservation> getReservations();
 
     }
