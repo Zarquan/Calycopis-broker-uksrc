@@ -856,12 +856,18 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #236](https://github.com/uksrc/Calycopis-broker/pull/236) at `91fa9cc6`;
   its plan is
   [20261128-01-storage-pools-storage-classes-and-the-admin-api](20261128-01-storage-pools-storage-classes-and-the-admin-api-48dcd834.plan.md).
-  Stage 4, storage allocations and capacity over time, is implemented on branch
-  `20261128-zrq-storage-allocations-and-capacity` from `main` at `91fa9cc6`,
-  with its plan at
+  Stage 4, storage allocations and capacity over time, was implemented on branch
+  `20261128-zrq-storage-allocations-and-capacity`, commit `376ad6d6`, and is
+  merged on `main` as
+  [PR #237](https://github.com/uksrc/Calycopis-broker/pull/237) at `b37e5137`;
+  its plan is
   [20261128-02-storage-allocations-and-capacity-over-time](20261128-02-storage-allocations-and-capacity-over-time-478c3ea5.plan.md).
-  It is not committed or merged yet. Stages 5–11 remain planned. The compute pool
-  prerequisite is complete and merged on `main`. Issues:
+  Stage 5, storage reservations join their pool and class, is in progress on
+  branch `20261202-zrq-storage-reservations-pool-and-class` from `main` at
+  `b37e5137`, with its plan at
+  [20261202-01-storage-reservations-join-their-pool-and-class](20261202-01-storage-reservations-join-their-pool-and-class-f0b4d184.plan.md).
+  Stages 6–11 remain planned. The compute pool prerequisite is complete and
+  merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
   [#216](https://github.com/uksrc/Calycopis-broker/issues/216).
@@ -922,6 +928,16 @@ AIMetrics: [
     },
     {
     "interval": "2026-11-28T05:19:00/2026-11-28T05:22:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.0-rc.2",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.0-rc.2",
     "model": "deepseek-v4.1-flash-1017",

@@ -1,7 +1,7 @@
 /*
  * <meta:header>
  *   <meta:licence>
- *     Copyright (C) 2025 University of Manchester.
+ *     Copyright (C) 2026 University of Manchester.
  *
  *     This information is free software: you can redistribute it and/or modify
  *     it under the terms of the GNU General Public License as published by
@@ -18,6 +18,18 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 100,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
  *
  */
 
@@ -28,6 +40,8 @@ import java.util.List;
 
 import net.ivoa.calycopis.broker.engine.entities.component.LifecycleComponent;
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePool;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.entities.volume.AbstractVolumeMountEntity;
 
 /**
@@ -43,6 +57,18 @@ extends LifecycleComponent
      */
     public static final URI WEBAPP_PATH = URI.create("storage/"); 
     
+    /**
+     * Get the storage pool this reservation was booked under.
+     *
+     */
+    public AbstractStorageResourcePool getPool();
+
+    /**
+     * Get the storage class in force when this reservation was booked.
+     *
+     */
+    public StorageClass getStorageClass();
+
     /**
      * Get a list of the data resources stored in this storage resource.
      * TODO make this more abstract.

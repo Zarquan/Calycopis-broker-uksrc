@@ -98,6 +98,16 @@
 #       "value": 20,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.0-rc.2",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -190,6 +200,148 @@ class StateDatabase:
             """,
             (session_uuid,),
         )
+
+    def storage_pool_uuid(self, name):
+        """The identifier of a seeded storage pool, by name."""
+        return self._select_one(
+            """
+            SELECT
+                p.uuid
+            FROM
+                abstractstorageresourcepools p
+            JOIN
+                components c
+            ON
+                c.uuid = p.uuid
+            WHERE
+                c.name = %s
+            """,
+            (name,),
+        )
+
+    def storage_reservation_pool(self, session_uuid):
+        """The stored storage pool of a session's storage reservation."""
+        return self._select_one(
+            """
+            SELECT
+                s.pool
+            FROM
+                abstractstoragereservations s
+            WHERE
+                s.session = %s
+            """,
+            (session_uuid,),
+        )
+
+    def storage_reservation_class(self, session_uuid):
+        """The stored storage class of a session's storage reservation."""
+        return self._select_one(
+            """
+            SELECT
+                s.storageclass
+            FROM
+                abstractstoragereservations s
+            WHERE
+                s.session = %s
+            """,
+            (session_uuid,),
+        )
+
+    def live_storage_reservation_sessions(self, pool_uuid):
+        """
+        The sessions whose live storage reservation belongs to a pool.
+
+        This mirrors the storage pool's live reservation view: the reservation
+        is attributed to the pool, and the session phase is one the booking
+        query counts.
+        """
+        phases = ", ".join(["%s"] * len(LIVE_SESSION_PHASES))
+        rows = self._select_all(
+            f"""
+            SELECT
+                s.session
+            FROM
+                abstractstoragereservations s
+            JOIN
+                simpleexecutionsessions e
+            ON
+                e.uuid = s.session
+            WHERE
+                s.pool = %s
+            AND
+                e.phase IN ({phases})
+            """,
+            (pool_uuid, *LIVE_SESSION_PHASES),
+        )
+        return [str(row[0]) for row in rows]
+
+    def storage_reservation_pool_column_is_not_null(self):
+        """True when the storage pool column exists and is NOT NULL."""
+        return self._select_one(
+            """
+            SELECT
+                count(*)
+            FROM
+                information_schema.columns
+            WHERE
+                table_schema = current_schema()
+            AND
+                table_name = 'abstractstoragereservations'
+            AND
+                column_name = 'pool'
+            AND
+                is_nullable = 'NO'
+            """,
+            (),
+        ) == 1
+
+    def storage_reservation_pool_foreign_key_count(self):
+        """The number of foreign keys on the storage pool column."""
+        return self._select_one(
+            """
+            SELECT
+                count(*)
+            FROM
+                pg_constraint c
+            JOIN
+                pg_class t
+            ON
+                t.oid = c.conrelid
+            JOIN
+                pg_attribute a
+            ON
+                a.attrelid = t.oid
+            AND
+                a.attnum = ANY(c.conkey)
+            WHERE
+                t.relname = 'abstractstoragereservations'
+            AND
+                c.contype = 'f'
+            AND
+                a.attname = 'pool'
+            """,
+            (),
+        )
+
+    def storage_reservation_class_column_is_not_null(self):
+        """True when the storage class column exists and is NOT NULL."""
+        return self._select_one(
+            """
+            SELECT
+                count(*)
+            FROM
+                information_schema.columns
+            WHERE
+                table_schema = current_schema()
+            AND
+                table_name = 'abstractstoragereservations'
+            AND
+                column_name = 'storageclass'
+            AND
+                is_nullable = 'NO'
+            """,
+            (),
+        ) == 1
 
     def live_reservation_sessions(self, pool_uuid):
         """

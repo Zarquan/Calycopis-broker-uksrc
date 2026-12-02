@@ -18,6 +18,18 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
  *
  */
 
@@ -28,6 +40,7 @@ import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionS
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator.Result;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.docker.DockerSimpleStorageReservationEntityFactoryImpl;
 
 /**
@@ -43,10 +56,12 @@ implements DockerBindMountStorageReservationEntityFactory
      * 
      */
     public DockerBindMountStorageReservationEntityFactoryImpl(
-        final AbstractEntityRepository<AbstractStorageReservationEntity> repository
+        final AbstractEntityRepository<AbstractStorageReservationEntity> repository,
+        final SimpleStorageResourcePoolEntityFactory poolFactory
         ){
         super(
-            repository
+            repository,
+            poolFactory
             );
         }
 
@@ -56,6 +71,9 @@ implements DockerBindMountStorageReservationEntityFactory
         final AbstractStorageReservationValidator.Result result,
         final String path
         ){
+        this.resolveDefaultPool(
+            result
+            );
         DockerBindMountStorageReservationEntity entity = this.repository.save(
             new DockerBindMountStorageReservationEntity(
                 session,

@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -104,6 +114,19 @@ public class StorageClassTest
         Assertions.assertEquals(
             StorageClass.VOLUME,
             StorageClass.DEFAULT
+            );
+        }
+
+    @Test
+    public void testDefaultPoolNames()
+        {
+        Assertions.assertEquals(
+            AbstractStorageResourcePool.DEFAULT_VOLUME_POOL_NAME,
+            StorageClass.VOLUME.getDefaultPoolName()
+            );
+        Assertions.assertEquals(
+            AbstractStorageResourcePool.DEFAULT_BIND_POOL_NAME,
+            StorageClass.BIND.getDefaultPoolName()
             );
         }
 

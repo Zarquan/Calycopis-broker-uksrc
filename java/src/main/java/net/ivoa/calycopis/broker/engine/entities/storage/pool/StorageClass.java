@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -57,6 +67,23 @@ public enum StorageClass
      *
      */
     public static final StorageClass DEFAULT = VOLUME;
+
+    /**
+     * Get the name of the fallback pool for this class.
+     *
+     * The bootstrap creates both default pools. The direct request path uses
+     * this mapping until stage 6 replaces it with the pool carried by a
+     * storage offer.
+     *
+     */
+    public String getDefaultPoolName()
+        {
+        if (this == BIND)
+            {
+            return AbstractStorageResourcePool.DEFAULT_BIND_POOL_NAME;
+            }
+        return AbstractStorageResourcePool.DEFAULT_VOLUME_POOL_NAME;
+        }
 
     /**
      * Parse a configured or requested class.

@@ -68,6 +68,16 @@
  *       "value": 14,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.0-rc.2",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -80,7 +90,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
@@ -94,6 +107,8 @@ import net.ivoa.calycopis.broker.engine.entities.compute.AbstractComputeReservat
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceEntity;
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceValidator;
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.entities.volume.AbstractVolumeMountEntity;
 import net.ivoa.calycopis.broker.engine.util.ListWrapper;
 import net.ivoa.calycopis.broker.engine.util.URIBuilder;
@@ -137,6 +152,33 @@ implements AbstractStorageReservation
             result.getMeta(),
             session.getOwner()
             );
+
+        //
+        // A reservation is always made under one pool and one class. The
+        // direct path resolves the default pool in the entity factory, and a
+        // later stage will resolve it from a storage offer.
+        AbstractStorageResourcePoolEntity pool = result.getPool();
+        if (pool == null)
+            {
+            throw new IllegalStateException(
+                "A storage reservation requires a storage pool"
+                );
+            }
+        StorageClass storageClass = result.getStorageClass();
+        if (storageClass == null)
+            {
+            throw new IllegalStateException(
+                "A storage reservation requires a storage class"
+                );
+            }
+        if (pool.getStorageClass() != storageClass)
+            {
+            throw new IllegalStateException(
+                "A storage reservation class [" + storageClass + "] does not match its pool class [" + pool.getStorageClass() + "]"
+                );
+            }
+        this.pool = pool;
+        this.storageClass = storageClass;
 
         this.session = session;
         this.session.addStorageReservation(
@@ -206,6 +248,24 @@ implements AbstractStorageReservation
     public SimpleExecutionSessionEntity getSession()
         {
         return this.session;
+        }
+
+    @JoinColumn(name = "pool", referencedColumnName = "uuid", nullable = false)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    private AbstractStorageResourcePoolEntity pool;
+    @Override
+    public AbstractStorageResourcePoolEntity getPool()
+        {
+        return this.pool;
+        }
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "storageclass", nullable = false)
+    private StorageClass storageClass;
+    @Override
+    public StorageClass getStorageClass()
+        {
+        return this.storageClass;
         }
 
     @OneToMany(
