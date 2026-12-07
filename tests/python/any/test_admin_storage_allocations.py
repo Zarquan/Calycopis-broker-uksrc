@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -233,6 +243,44 @@ def _create_current_allocation(pool_uuid: str, size: int):
     allocation_uuid = headers.get("Location", "").rsplit("/", 1)[-1]
     assert allocation_uuid, f"No allocation UUID in Location [{headers}]"
     return allocation_uuid
+
+
+def _pool_by_name(name: str):
+    """Return the UUID of a seeded pool."""
+    status, _, body = _call(
+        "GET",
+        POOLS_PATH,
+        headers=_admin_auth()
+    )
+    assert status == 200, f"Expected 200 OK, got {status}: {body}"
+    for pool in json.loads(body):
+        if pool["name"] == name:
+            return pool["uuid"]
+    raise AssertionError(
+        f"The seeded storage pool [{name}] is missing from {body}"
+    )
+
+
+def _fallback_allocation(pool_uuid: str):
+    """Return the seeded fallback allocation of one pool."""
+    for allocation in _list_allocations(pool_uuid):
+        if (
+            allocation["size"] == 1024
+            and allocation["start"] == "1970-01-01T00:00:00Z"
+            and allocation["end"] is None
+        ):
+            return allocation["uuid"]
+    raise AssertionError(
+        f"No fallback allocation found in pool [{pool_uuid}]"
+    )
+
+
+def _restore_fallback_allocation(pool_uuid: str):
+    """Restore the seeded fallback if a guard test removed it."""
+    try:
+        _fallback_allocation(pool_uuid)
+    except AssertionError:
+        _create_current_allocation(pool_uuid, 1024)
 
 
 def _request_for_data(name: str, count: int) -> ExecutionRequest:
@@ -504,8 +552,8 @@ def test_admin_allocation_endpoints_require_authentication(alice_creds):
 
 def test_delete_allocation_with_live_storage_is_refused(client, clean_broker):
     """A delete that would leave live storage without capacity is refused."""
-    pool_uuid, _ = _create_pool(_pool_name())
-    allocation_uuid = _create_current_allocation(pool_uuid, 1)
+    pool_uuid = _pool_by_name("default-volume")
+    allocation_uuid = _fallback_allocation(pool_uuid)
     response = _submit(client, _request_for_data("delete-guard", 1))
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -516,7 +564,7 @@ def test_delete_allocation_with_live_storage_is_refused(client, clean_broker):
     assert status == 409, f"Expected 409 Conflict, got {status}: {body}"
     status, body = _get_allocation(allocation_uuid)
     assert status == 200, f"The refused delete must leave the row, got {status}"
-    assert json.loads(body)["size"] == 1
+    assert json.loads(body)["size"] == 1024
 
     _reject_offers(client, response)
     status, body = _wait_for_delete(client, allocation_uuid)
@@ -524,15 +572,16 @@ def test_delete_allocation_with_live_storage_is_refused(client, clean_broker):
         f"Expected 204 No Content after the reservation was released, "
         f"got {status}: {body}"
     )
+    _restore_fallback_allocation(pool_uuid)
 
 
 def test_delete_refused_when_overlapping_allocations_fall_below_demand(
     client, clean_broker
 ):
     """Two allocations may cover a demand that one of them cannot."""
-    pool_uuid, _ = _create_pool(_pool_name())
-    first = _create_current_allocation(pool_uuid, 1)
-    _create_current_allocation(pool_uuid, 1)
+    pool_uuid = _pool_by_name("default-volume")
+    first = _fallback_allocation(pool_uuid)
+    extra = _create_current_allocation(pool_uuid, 1)
     response = _submit(client, _request_for_data("overlap-guard", 2))
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -544,12 +593,14 @@ def test_delete_refused_when_overlapping_allocations_fall_below_demand(
     status, body = _get_allocation(first)
     assert status == 200, f"The refused delete must leave the row, got {status}"
     _reject_offers(client, response)
+    status, body = _delete_allocation(extra)
+    assert status == 204, f"Expected 204 No Content, got {status}: {body}"
 
 
 def test_shrinking_an_allocation_below_live_demand_is_refused(client, clean_broker):
     """An update that cannot cover live storage is refused and leaves the row."""
-    pool_uuid, _ = _create_pool(_pool_name())
-    allocation_uuid = _create_current_allocation(pool_uuid, 2)
+    pool_uuid = _pool_by_name("default-volume")
+    allocation_uuid = _fallback_allocation(pool_uuid)
     response = _submit(client, _request_for_data("shrink-guard", 2))
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -563,20 +614,21 @@ def test_shrinking_an_allocation_below_live_demand_is_refused(client, clean_brok
     assert status == 409, f"Expected 409 Conflict, got {status}: {body}"
     status, body = _get_allocation(allocation_uuid)
     assert status == 200, f"The refused update must leave the row, got {status}"
-    assert json.loads(body)["size"] == 2
+    assert json.loads(body)["size"] == 1024
     _reject_offers(client, response)
 
 
 def test_future_allocation_does_not_cover_current_demand(client, clean_broker):
     """A future allocation is not supply for a reservation in the current block."""
-    pool_uuid, _ = _create_pool(_pool_name())
-    current = _create_current_allocation(pool_uuid, 2)
+    pool_uuid = _pool_by_name("default-volume")
+    current = _fallback_allocation(pool_uuid)
     future_start = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=1)
     status, headers, body = _create_allocation(
         pool_uuid,
         {"size": 2, "start": _isoformat(future_start)},
     )
     assert status == 303, f"Expected 303 See Other, got {status}: {body}"
+    future = headers.get("Location", "").rsplit("/", 1)[-1]
     response = _submit(client, _request_for_data("future-guard", 2))
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -588,12 +640,14 @@ def test_future_allocation_does_not_cover_current_demand(client, clean_broker):
     status, body = _get_allocation(current)
     assert status == 200, f"The refused delete must leave the row, got {status}"
     _reject_offers(client, response)
+    status, body = _delete_allocation(future)
+    assert status == 204, f"Expected 204 No Content, got {status}: {body}"
 
 
 def test_ended_allocation_does_not_cover_current_demand(client, clean_broker):
     """An allocation that has ended is not supply for a current reservation."""
-    pool_uuid, _ = _create_pool(_pool_name())
-    current = _create_current_allocation(pool_uuid, 2)
+    pool_uuid = _pool_by_name("default-volume")
+    current = _fallback_allocation(pool_uuid)
     now = datetime.now(timezone.utc).replace(microsecond=0)
     status, headers, body = _create_allocation(
         pool_uuid,
@@ -604,6 +658,7 @@ def test_ended_allocation_does_not_cover_current_demand(client, clean_broker):
         },
     )
     assert status == 303, f"Expected 303 See Other, got {status}: {body}"
+    ended = headers.get("Location", "").rsplit("/", 1)[-1]
     response = _submit(client, _request_for_data("ended-guard", 2))
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -615,3 +670,5 @@ def test_ended_allocation_does_not_cover_current_demand(client, clean_broker):
     status, body = _get_allocation(current)
     assert status == 200, f"The refused delete must leave the row, got {status}"
     _reject_offers(client, response)
+    status, body = _delete_allocation(ended)
+    assert status == 204, f"Expected 204 No Content, got {status}: {body}"

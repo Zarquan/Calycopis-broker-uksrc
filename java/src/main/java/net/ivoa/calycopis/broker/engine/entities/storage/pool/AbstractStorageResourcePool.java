@@ -38,6 +38,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -47,6 +57,9 @@ package net.ivoa.calycopis.broker.engine.entities.storage.pool;
 
 import net.ivoa.calycopis.broker.engine.entities.component.Component;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQueryHandler;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageResourceCriteria;
 
 /**
  * A named source of storage capacity for one storage class.
@@ -110,5 +123,18 @@ extends Component
      *
      */
     public Iterable<AbstractStorageReservation> getReservations();
+
+    /**
+     * Ask this pool for storage offers over a fixed interval.
+     *
+     * The pool only offers for its own storage class and stamps every offer
+     * with itself and its class. Policies, enabled ordering and pool selection
+     * belong to later stages.
+     *
+     */
+    public Iterable<SimpleStorageOffer> makeOffers(
+        final SimpleStorageResourceCriteria criteria,
+        final SimpleStorageReservationQueryHandler queryHandler
+        );
 
     }

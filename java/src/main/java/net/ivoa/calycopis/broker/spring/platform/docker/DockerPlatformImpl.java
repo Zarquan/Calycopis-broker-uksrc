@@ -188,6 +188,16 @@
  *       "value": 5,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -270,6 +280,9 @@ import net.ivoa.calycopis.broker.engine.functional.booking.BookingTransactionHan
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleComputeResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeOfferFactory;
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeOfferFactoryImpl;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferFactory;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferFactoryImpl;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQueryHandler;
 import net.ivoa.calycopis.broker.engine.functional.factory.FactoryBaseImpl;
 import net.ivoa.calycopis.broker.engine.functional.platform.CostsAndMetricsSettings;
 import net.ivoa.calycopis.broker.engine.functional.platform.SessionTimingSettings;
@@ -286,6 +299,7 @@ import net.ivoa.calycopis.broker.engine.functional.processing.session.SessionPro
 import net.ivoa.calycopis.broker.engine.functional.processing.session.SessionProcessingRequestFactoryImpl;
 import net.ivoa.calycopis.broker.engine.functional.testing.TestingSettings;
 import net.ivoa.calycopis.broker.spring.booking.compute.simple.SpringSimpleComputeReservationQueryHandlerImpl;
+import net.ivoa.calycopis.broker.spring.booking.storage.simple.SpringSimpleStorageReservationQueryHandlerImpl;
 import net.ivoa.calycopis.broker.spring.jpa.SpringAbstractEntityRepositoryWrapper;
 import net.ivoa.calycopis.broker.spring.jpa.SpringComponentProcessingRequestEntityRepository;
 import net.ivoa.calycopis.broker.spring.jpa.SpringComputeReservationEntityRepository;
@@ -455,6 +469,14 @@ implements DockerPlatform
             this.testingSettings
             );
 
+        this.storageReservationQueryHandler = new SpringSimpleStorageReservationQueryHandlerImpl(
+            this.jdbcTemplate
+            );
+        this.simpleStorageOfferFactory = new SimpleStorageOfferFactoryImpl(
+            this.profilingEntryFactory,
+            this.storageReservationQueryHandler
+            );
+
         //
         // Register validators with the most specific types first.
         // Each validator factory will iterate through it's list of
@@ -557,11 +579,25 @@ implements DockerPlatform
     @Autowired
     private JdbcTemplate jdbcTemplate ;
     private SimpleComputeOfferFactory simpleComputeOfferFactory;
+    private SimpleStorageOfferFactory simpleStorageOfferFactory;
+    private SimpleStorageReservationQueryHandler storageReservationQueryHandler;
 
     @Override
     public SimpleComputeOfferFactory getComputeOfferFactory()
         {
         return this.simpleComputeOfferFactory;
+        }
+
+    @Override
+    public SimpleStorageOfferFactory getStorageOfferFactory()
+        {
+        return this.simpleStorageOfferFactory;
+        }
+
+    @Override
+    public SimpleStorageReservationQueryHandler getStorageReservationQueryHandler()
+        {
+        return this.storageReservationQueryHandler;
         }
 
     @Autowired

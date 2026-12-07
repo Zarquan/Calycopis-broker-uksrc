@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -53,15 +63,14 @@ import java.util.UUID;
  * excluded, and its new values are supplied as literals. For a removal the
  * caller passes zero size, which is the same query with no candidate supply.
  *
- * Storage reservations do not carry a pool yet. The supply side is scoped to
- * the pool named by the admin path, but the demand side is every live storage
- * reservation. This is deliberately conservative until stage 5 adds the pool
- * column; it is the only correct choice while the column does not exist.
+ * Every storage reservation records the pool it was booked under. Both the
+ * supply side and the demand side are scoped to the pool named by the admin
+ * path, so capacity consumed in one pool does not reduce another pool's guard.
  *
- * The block grid matches the compute booking query: a reservation is the hull
- * of its preparing, available and releasing windows, rounded out to whole
- * blocks, and an allocation covers every block from its start up to the block
- * containing its end.
+ * The block grid matches the compute booking query and the storage booking
+ * query: a reservation is the hull of its preparing, available and releasing
+ * windows, rounded out to whole blocks, and an allocation covers every block
+ * from its start up to the block containing its end.
  *
  * This SQL is vulnerable to injection if a caller passes anything but a UUID
  * and numbers. Every caller does, and the placeholders are substituted here
@@ -73,8 +82,8 @@ public interface SimpleStorageAllocationQuery
     {
 
     /**
-     * The 60-second booking block used by the compute queries. Storage will use
-     * the same grid when its own booking query arrives.
+     * The 60-second booking block used by the compute queries. The storage
+     * booking query uses the same grid.
      *
      */
     public static final Long BLOCK_STEP_SECONDS  = 60L ;
@@ -131,6 +140,8 @@ public interface SimpleStorageAllocationQuery
                 SimpleExecutionSessions.uuid = AbstractStorageReservations.session
             WHERE
                 SimpleExecutionSessions.phase IN ('OFFERED', 'ACCEPTED', 'WAITING', 'PREPARING', 'AVAILABLE', 'RUNNING', 'RELEASING')
+            AND
+                AbstractStorageReservations.pool = :pool
             ),
         ReservedBlocksByBlock AS
             (
