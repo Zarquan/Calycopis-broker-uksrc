@@ -12,13 +12,13 @@ todos:
     status: completed
   - id: "stage-4"
     content: "Stage 4: storage allocations and capacity over time"
-    status: in-progress
+    status: completed
   - id: "stage-5"
     content: "Stage 5: storage reservations join their pool and class"
-    status: pending
+    status: completed
   - id: "stage-6"
     content: "Stage 6: the storage pool makes storage offers"
-    status: pending
+    status: in-progress
   - id: "stage-7"
     content: "Stage 7: several storage pools, each with its own policy"
     status: pending
@@ -862,11 +862,17 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #237](https://github.com/uksrc/Calycopis-broker/pull/237) at `b37e5137`;
   its plan is
   [20261128-02-storage-allocations-and-capacity-over-time](20261128-02-storage-allocations-and-capacity-over-time-478c3ea5.plan.md).
-  Stage 5, storage reservations join their pool and class, is in progress on
-  branch `20261202-zrq-storage-reservations-pool-and-class` from `main` at
-  `b37e5137`, with its plan at
+  Stage 5, storage reservations join their pool and class, was implemented on
+  branch `20261202-zrq-storage-reservations-pool-and-class`, commit `bae53f5b`,
+  and is merged on `main` as
+  [PR #238](https://github.com/uksrc/Calycopis-broker/pull/238) at `122105ff`;
+  its plan is
   [20261202-01-storage-reservations-join-their-pool-and-class](20261202-01-storage-reservations-join-their-pool-and-class-f0b4d184.plan.md).
-  Stages 6–11 remain planned. The compute pool prerequisite is complete and
+  Stage 6, the storage pool makes storage offers, is in progress on branch
+  `20261207-zrq-the-storage-pool-makes-storage-offers` from `main` at
+  `122105ff`, with its plan at
+  [20261207-01-the-storage-pool-makes-storage-offers](20261207-01-the-storage-pool-makes-storage-offers-2556f339.plan.md).
+  Stages 7–11 remain planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -940,6 +946,16 @@ AIMetrics: [
     "interval": "2026-12-02T05:03:36/2026-12-02T05:55:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.0-rc.2",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",
     "contribution": {
       "value": 5,

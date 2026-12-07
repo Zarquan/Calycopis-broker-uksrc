@@ -38,6 +38,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -65,6 +75,11 @@ import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferBean;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQuery;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQueryHandler;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageResourceCriteria;
 
 /**
  * The abstract tier of the storage pool entity family.
@@ -213,6 +228,56 @@ implements AbstractStorageResourcePool
                 }
             }
         return live;
+        }
+
+    @Override
+    public Iterable<SimpleStorageOffer> makeOffers(
+        final SimpleStorageResourceCriteria criteria,
+        final SimpleStorageReservationQueryHandler queryHandler
+        ){
+        if (criteria == null)
+            {
+            throw new IllegalArgumentException(
+                "A storage pool offer requires criteria"
+                );
+            }
+        if (queryHandler == null)
+            {
+            throw new IllegalArgumentException(
+                "A storage pool offer requires a query handler"
+                );
+            }
+        List<SimpleStorageOffer> offers = new ArrayList<SimpleStorageOffer>();
+        if (criteria.getStorageClass() != this.getStorageClass())
+            {
+            return offers;
+            }
+        if (criteria.getOfferLimit() <= 0)
+            {
+            return offers;
+            }
+
+        String query = SimpleStorageReservationQuery.build(
+            criteria,
+            this.getUuid()
+            );
+        Iterable<SimpleStorageOffer> queryOffers = queryHandler.query(
+            query
+            );
+        for (SimpleStorageOffer queryOffer : queryOffers)
+            {
+            offers.add(
+                SimpleStorageOfferBean.withPoolAndClass(
+                    queryOffer,
+                    this
+                    )
+                );
+            if (offers.size() >= criteria.getOfferLimit())
+                {
+                break;
+                }
+            }
+        return offers;
         }
 
     @Override

@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -243,6 +253,26 @@ public class SimpleStorageAllocationQueryTest
         Assertions.assertTrue(
             query.contains("Allocations.pool = '" + POOL + "'"),
             "The allocations must be filtered to the pool being changed"
+            );
+        }
+
+    /**
+     * The demand must be scoped to the pool being checked.
+     *
+     */
+    @Test
+    public void testBuildScopesDemandToThePool()
+        {
+        String query = SimpleStorageAllocationQuery.build(
+            POOL,
+            EXCLUDED,
+            128L,
+            Instant.parse("2026-12-01T00:00:00Z"),
+            null
+            );
+        Assertions.assertTrue(
+            query.contains("AbstractStorageReservations.pool = '" + POOL + "'"),
+            "The live reservations must be filtered to the pool being checked"
             );
         }
 
