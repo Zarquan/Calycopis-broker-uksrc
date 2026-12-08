@@ -38,6 +38,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -63,6 +73,7 @@ public class StoragePoolSpec
     private Boolean enabled;
     private String storageClass;
     private List<StorageAllocationSpec> allocations;
+    private List<StoragePolicySpec> policies;
 
     public String getName()
         {
@@ -122,6 +133,16 @@ public class StoragePoolSpec
     public void setAllocations(final List<StorageAllocationSpec> allocations)
         {
         this.allocations = allocations;
+        }
+
+    public List<StoragePolicySpec> getPolicies()
+        {
+        return this.policies;
+        }
+
+    public void setPolicies(final List<StoragePolicySpec> policies)
+        {
+        this.policies = policies;
         }
 
     }

@@ -48,6 +48,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -59,7 +69,9 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -68,13 +80,19 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import lombok.extern.slf4j.Slf4j;
 
 import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
+import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResultEnum;
+import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.StoragePoolPolicy;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferBean;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQuery;
@@ -230,6 +248,38 @@ implements AbstractStorageResourcePool
         return live;
         }
 
+    @OneToMany(
+        mappedBy = "pool",
+        fetch = FetchType.LAZY,
+        cascade = CascadeType.ALL,
+        orphanRemoval = true
+        )
+    @OrderBy("created ASC, uuid ASC")
+    private List<SimpleStoragePoolPolicyEntity> policies = new ArrayList<SimpleStoragePoolPolicyEntity>();
+
+    /**
+     * Get the policy rows attached to this pool.
+     *
+     */
+    public Iterable<SimpleStoragePoolPolicyEntity> getPolicies()
+        {
+        return this.policies;
+        }
+
+    /**
+     * Attach a policy row to this pool in memory.
+     *
+     */
+    public void addPolicy(final SimpleStoragePoolPolicyEntity policy)
+        {
+        policy.setPool(
+            this
+            );
+        this.policies.add(
+            policy
+            );
+        }
+
     @Override
     public Iterable<SimpleStorageOffer> makeOffers(
         final SimpleStorageResourceCriteria criteria,
@@ -255,6 +305,35 @@ implements AbstractStorageResourcePool
         if (criteria.getOfferLimit() <= 0)
             {
             return offers;
+            }
+
+        for (SimpleStoragePoolPolicyEntity policyEntity : this.policies)
+            {
+            StoragePoolPolicy policy = policyEntity.makePolicy();
+            PoolPolicyResult result = policy.accepts(
+                criteria
+                );
+            if (result.getResult() == PoolPolicyResultEnum.DECLINED)
+                {
+                OfferSetRequestParserContext request = criteria.getRequestContext();
+                if (request != null)
+                    {
+                    request.addInfo(
+                        "urn:storage-pool-declined",
+                        "Storage pool [${pool}] declined the request because policy [${policy}] rejected it.",
+                        Map.of(
+                            "pool",
+                            this.getName(),
+                            "policy",
+                            policy.getName()
+                            )
+                        );
+                    request.addMessages(
+                        result.getReasons()
+                        );
+                    }
+                return offers;
+                }
             }
 
         String query = SimpleStorageReservationQuery.build(

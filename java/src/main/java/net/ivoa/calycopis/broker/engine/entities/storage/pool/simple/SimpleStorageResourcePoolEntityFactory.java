@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -74,6 +84,17 @@ public interface SimpleStorageResourcePoolEntityFactory
     public List<SimpleStorageResourcePoolEntity> list();
 
     /**
+     * List the enabled pools for one storage class in offer order.
+     *
+     * Lower priority values come first, then name, then identifier, so the
+     * order is deterministic even when two pools share a priority.
+     *
+     */
+    public List<SimpleStorageResourcePoolEntity> listEnabled(
+        final StorageClass storageClass
+        );
+
+    /**
      * Create and persist a pool with the default offer settings.
      *
      */
@@ -93,6 +114,16 @@ public interface SimpleStorageResourcePoolEntityFactory
         final int priority,
         final boolean enabled,
         final StorageClass storageClass
+        );
+
+    /**
+     * Change a pool's offer settings and persist it.
+     *
+     */
+    public SimpleStorageResourcePoolEntity update(
+        final SimpleStorageResourcePoolEntity entity,
+        final int priority,
+        final boolean enabled
         );
 
     }

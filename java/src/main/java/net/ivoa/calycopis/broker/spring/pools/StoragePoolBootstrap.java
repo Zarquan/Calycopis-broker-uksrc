@@ -38,6 +38,16 @@
  *       "value": 25,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -64,6 +74,10 @@ import net.ivoa.calycopis.broker.engine.entities.storage.allocation.simple.Simpl
 import net.ivoa.calycopis.broker.engine.entities.storage.allocation.simple.SimpleStorageAllocationEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePool;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntityFactory;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyKind;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyValidation;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 
@@ -114,15 +128,18 @@ implements ApplicationRunner
     private final PoolsSettings settings;
     private final SimpleStorageResourcePoolEntityFactory poolFactory;
     private final SimpleStorageAllocationEntityFactory allocationFactory;
+    private final SimpleStoragePoolPolicyEntityFactory policyFactory;
 
     public StoragePoolBootstrap(
         final PoolsSettings settings,
         final SimpleStorageResourcePoolEntityFactory poolFactory,
-        final SimpleStorageAllocationEntityFactory allocationFactory
+        final SimpleStorageAllocationEntityFactory allocationFactory,
+        final SimpleStoragePoolPolicyEntityFactory policyFactory
         ){
         this.settings = settings;
         this.poolFactory = poolFactory;
         this.allocationFactory = allocationFactory;
+        this.policyFactory = policyFactory;
         }
 
     @Override
@@ -299,15 +316,35 @@ implements ApplicationRunner
      */
     private void seed(final StoragePoolSpec spec)
         {
+        boolean policiesValid = checkPolicies(
+            spec.getName(),
+            spec
+            );
+
         Optional<SimpleStorageResourcePoolEntity> existing = this.poolFactory.findByName(
             spec.getName()
             );
         if (existing.isPresent())
             {
-            log.info(
-                "Storage pool [{}] already exists",
-                spec.getName()
-                );
+            SimpleStorageResourcePoolEntity entity = existing.get();
+            if (!policiesValid && entity.isEnabled())
+                {
+                log.error(
+                    "Disabling storage pool [{}] because its configured policy is invalid",
+                    spec.getName()
+                    );
+                this.poolFactory.update(
+                    entity,
+                    entity.getPriority(),
+                    false
+                    );
+                }
+            else {
+                log.info(
+                    "Storage pool [{}] already exists",
+                    spec.getName()
+                    );
+                }
             return;
             }
 
@@ -331,6 +368,10 @@ implements ApplicationRunner
             {
             enabled = spec.getEnabled().booleanValue();
             }
+        if (!policiesValid)
+            {
+            enabled = false;
+            }
 
         SimpleStorageResourcePoolEntity entity = this.poolFactory.create(
             spec.getName(),
@@ -353,6 +394,149 @@ implements ApplicationRunner
             entity,
             spec
             );
+        this.seedPolicies(
+            entity,
+            spec
+            );
+        }
+
+    /**
+     * Check the configured policies before a pool is created or left enabled.
+     *
+     * An invalid policy makes the whole pool invalid rather than being skipped,
+     * so a typo cannot leave a pool permissive by accident.
+     *
+     */
+    private boolean checkPolicies(
+        final String poolName,
+        final StoragePoolSpec spec
+        ){
+        List<StoragePolicySpec> declared = spec.getPolicies();
+        if (declared == null)
+            {
+            return true;
+            }
+        boolean valid = true;
+        Set<String> names = new HashSet<String>();
+        for (StoragePolicySpec policy : declared)
+            {
+            if (policy == null)
+                {
+                log.error(
+                    "Invalid empty policy for storage pool [{}]",
+                    poolName
+                    );
+                valid = false;
+                continue;
+                }
+            Optional<String> error = SimpleStoragePoolPolicyValidation.validate(
+                policy.getKind(),
+                policy.getName(),
+                policy.getMinimumSize(),
+                policy.getMaximumSize(),
+                policy.getUsername(),
+                policy.getStartHour(),
+                policy.getEndHour()
+                );
+            if (error.isPresent())
+                {
+                log.error(
+                    "Invalid policy for storage pool [{}] [{}]",
+                    poolName,
+                    error.get()
+                    );
+                valid = false;
+                continue;
+                }
+            String policyName = policy.getName().trim();
+            if (!names.add(policyName))
+                {
+                log.error(
+                    "Duplicate policy name [{}] for storage pool [{}]",
+                    policyName,
+                    poolName
+                    );
+                valid = false;
+                }
+            }
+        return valid;
+        }
+
+    /**
+     * Seed the policies a pool declares.
+     *
+     */
+    private void seedPolicies(
+        final SimpleStorageResourcePoolEntity pool,
+        final StoragePoolSpec spec
+        ){
+        List<StoragePolicySpec> declared = spec.getPolicies();
+        if (declared == null)
+            {
+            return;
+            }
+        Set<String> names = new HashSet<String>();
+        for (StoragePolicySpec policy : declared)
+            {
+            if (policy == null)
+                {
+                continue;
+                }
+            Optional<String> error = SimpleStoragePoolPolicyValidation.validate(
+                policy.getKind(),
+                policy.getName(),
+                policy.getMinimumSize(),
+                policy.getMaximumSize(),
+                policy.getUsername(),
+                policy.getStartHour(),
+                policy.getEndHour()
+                );
+            if (error.isPresent())
+                {
+                continue;
+                }
+            String policyName = policy.getName().trim();
+            if (!names.add(policyName))
+                {
+                continue;
+                }
+            try {
+                SimpleStoragePoolPolicyKind kind = SimpleStoragePoolPolicyKind.parse(
+                    policy.getKind()
+                    );
+                this.policyFactory.create(
+                    pool,
+                    kind,
+                    policyName,
+                    policy.getMinimumSize(),
+                    policy.getMaximumSize(),
+                    policy.getUsername(),
+                    policy.getStartHour(),
+                    policy.getEndHour()
+                    );
+                log.info(
+                    "Created storage policy [{}] for pool [{}]",
+                    policyName,
+                    pool.getName()
+                    );
+                }
+            catch (RuntimeException ouch)
+                {
+                log.error(
+                    "Failed to create policy [{}] for pool [{}] [{}][{}], disabling the pool",
+                    policyName,
+                    pool.getName(),
+                    ouch.getClass().getSimpleName(),
+                    ouch.getMessage()
+                    );
+                this.poolFactory.update(
+                    pool,
+                    pool.getPriority(),
+                    false
+                    );
+                return;
+                }
+            }
         }
 
     /**
@@ -501,6 +685,9 @@ implements ApplicationRunner
             );
         target.setAllocations(
             source.getAllocations()
+            );
+        target.setPolicies(
+            source.getPolicies()
             );
         return target;
         }

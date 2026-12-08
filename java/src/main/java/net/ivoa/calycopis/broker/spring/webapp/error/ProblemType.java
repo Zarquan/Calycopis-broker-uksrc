@@ -78,6 +78,16 @@
  *       "value": 5,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -169,6 +179,24 @@ public enum ProblemType
         HttpStatus.CONFLICT,
         "storage-pool-name-in-use",
         "Storage pool name already in use"
+        ),
+
+    INVALID_STORAGE_POLICY(
+        HttpStatus.BAD_REQUEST,
+        "invalid-storage-policy",
+        "Invalid storage pool policy request"
+        ),
+
+    STORAGE_POLICY_NOT_FOUND(
+        HttpStatus.NOT_FOUND,
+        "storage-policy-not-found",
+        "Storage pool policy not found"
+        ),
+
+    STORAGE_POLICY_NAME_IN_USE(
+        HttpStatus.CONFLICT,
+        "storage-policy-name-in-use",
+        "Storage pool policy name already in use"
         ),
 
     INVALID_STORAGE_ALLOCATION(
