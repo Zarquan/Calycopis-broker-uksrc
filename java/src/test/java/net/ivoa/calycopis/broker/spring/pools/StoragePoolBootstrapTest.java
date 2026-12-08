@@ -39,6 +39,17 @@
  *       "units": "%"
  *       }
  *     }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }
  *   ]
  *
  */
@@ -61,6 +72,9 @@ import net.ivoa.calycopis.broker.engine.entities.storage.allocation.simple.Simpl
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePool;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntityFactory;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyKind;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 
@@ -446,6 +460,91 @@ public class StoragePoolBootstrapTest
             );
         }
 
+    @Test
+    public void testConfiguredPoliciesAreSeeded() throws Exception
+        {
+        StubFactory pools = new StubFactory();
+        StubPolicyFactory policies = new StubPolicyFactory();
+        StoragePoolSpec configured = spec("archive", "VOLUME", null, null);
+        configured.setPolicies(
+            List.of(
+                policySpec(
+                    "size-floor",
+                    "floor-8",
+                    8L,
+                    null,
+                    null,
+                    null,
+                    null
+                    )
+                )
+            );
+
+        StoragePoolBootstrap bootstrap = bootstrapOf(
+            List.of(configured),
+            pools,
+            new StubAllocationFactory(),
+            policies
+            );
+
+        bootstrap.run(null);
+
+        Assertions.assertEquals(
+            1,
+            policies.created.size(),
+            "The configured policy must be seeded"
+            );
+        Assertions.assertEquals(
+            "floor-8",
+            policies.created.get(0).getName(),
+            "The configured policy name must be carried onto the entity"
+            );
+        Assertions.assertEquals(
+            SimpleStoragePoolPolicyKind.SIZE_FLOOR,
+            policies.created.get(0).getKind(),
+            "The configured policy kind must be carried onto the entity"
+            );
+        }
+
+    @Test
+    public void testInvalidConfiguredPolicyDisablesPool() throws Exception
+        {
+        StubFactory pools = new StubFactory();
+        StubPolicyFactory policies = new StubPolicyFactory();
+        StoragePoolSpec configured = spec("archive", "VOLUME", null, null);
+        configured.setPolicies(
+            List.of(
+                policySpec(
+                    "size-floor",
+                    "floor-without-size",
+                    null,
+                    null,
+                    null,
+                    null,
+                    null
+                    )
+                )
+            );
+
+        StoragePoolBootstrap bootstrap = bootstrapOf(
+            List.of(configured),
+            pools,
+            new StubAllocationFactory(),
+            policies
+            );
+
+        bootstrap.run(null);
+
+        Assertions.assertFalse(
+            pools.findByName("archive").get().isEnabled(),
+            "An invalid policy must disable the pool"
+            );
+        Assertions.assertTrue(
+            policies.created.isEmpty(),
+            "An invalid policy must not be persisted"
+            );
+        }
+
     /**
      * Build a bootstrap around a settings bean and a stub factory.
      *
@@ -470,6 +569,24 @@ public class StoragePoolBootstrapTest
         final StubFactory pools,
         final StubAllocationFactory allocations
         ){
+        return bootstrapOf(
+            specs,
+            pools,
+            allocations,
+            new StubPolicyFactory()
+            );
+        }
+
+    /**
+     * Build a bootstrap around a settings bean and the policy stub.
+     *
+     */
+    private static StoragePoolBootstrap bootstrapOf(
+        final List<StoragePoolSpec> specs,
+        final StubFactory pools,
+        final StubAllocationFactory allocations,
+        final StubPolicyFactory policies
+        ){
         PoolsSettingsImpl settings = new PoolsSettingsImpl();
         settings.setStorage(
             specs
@@ -477,8 +594,47 @@ public class StoragePoolBootstrapTest
         return new StoragePoolBootstrap(
             settings,
             pools,
-            allocations
+            allocations,
+            policies
             );
+        }
+
+    /**
+     * A storage policy spec with the values the tests vary.
+     *
+     */
+    private static StoragePolicySpec policySpec(
+        final String kind,
+        final String name,
+        final Long minimumSize,
+        final Long maximumSize,
+        final String username,
+        final Integer startHour,
+        final Integer endHour
+        ){
+        StoragePolicySpec spec = new StoragePolicySpec();
+        spec.setKind(
+            kind
+            );
+        spec.setName(
+            name
+            );
+        spec.setMinimumSize(
+            minimumSize
+            );
+        spec.setMaximumSize(
+            maximumSize
+            );
+        spec.setUsername(
+            username
+            );
+        spec.setStartHour(
+            startHour
+            );
+        spec.setEndHour(
+            endHour
+            );
+        return spec;
         }
 
     /**
@@ -546,6 +702,38 @@ public class StoragePoolBootstrapTest
             return new ArrayList<>(
                 this.pools.values()
                 );
+            }
+
+        @Override
+        public List<SimpleStorageResourcePoolEntity> listEnabled(
+            final StorageClass storageClass
+            ){
+            List<SimpleStorageResourcePoolEntity> enabled = new ArrayList<>();
+            for (SimpleStorageResourcePoolEntity entity : this.pools.values())
+                {
+                if (entity.isEnabled() && entity.getStorageClass() == storageClass)
+                    {
+                    enabled.add(
+                        entity
+                        );
+                    }
+                }
+            return enabled;
+            }
+
+        @Override
+        public SimpleStorageResourcePoolEntity update(
+            final SimpleStorageResourcePoolEntity entity,
+            final int priority,
+            final boolean enabled
+            ){
+            entity.setPriority(
+                priority
+                );
+            entity.setEnabled(
+                enabled
+                );
+            return entity;
             }
 
         @Override
@@ -698,6 +886,115 @@ public class StoragePoolBootstrapTest
             return null;
             }
 
+        }
+
+    /**
+     * A policy factory stand-in that remembers the policies the bootstrap
+     * creates.
+     *
+     */
+    private static class StubPolicyFactory
+    implements SimpleStoragePoolPolicyEntityFactory
+        {
+        private final List<SimpleStoragePoolPolicyEntity> created = new ArrayList<>();
+
+        @Override
+        public Optional<SimpleStoragePoolPolicyEntity> select(final UUID uuid)
+            {
+            return Optional.empty();
+            }
+
+        @Override
+        public List<SimpleStoragePoolPolicyEntity> list(
+            final AbstractStorageResourcePoolEntity pool
+            ){
+            List<SimpleStoragePoolPolicyEntity> selected = new ArrayList<>();
+            for (SimpleStoragePoolPolicyEntity entity : this.created)
+                {
+                if (entity.getPool() == pool)
+                    {
+                    selected.add(
+                        entity
+                        );
+                    }
+                }
+            return selected;
+            }
+
+        @Override
+        public Optional<SimpleStoragePoolPolicyEntity> findByName(
+            final AbstractStorageResourcePoolEntity pool,
+            final String name
+            ){
+            for (SimpleStoragePoolPolicyEntity entity : this.created)
+                {
+                if (entity.getPool() == pool && entity.getName().equals(name))
+                    {
+                    return Optional.of(
+                        entity
+                        );
+                    }
+                }
+            return Optional.empty();
+            }
+
+        @Override
+        public SimpleStoragePoolPolicyEntity create(
+            final AbstractStorageResourcePoolEntity pool,
+            final SimpleStoragePoolPolicyKind kind,
+            final String name,
+            final Long minimumSize,
+            final Long maximumSize,
+            final String username,
+            final Integer startHour,
+            final Integer endHour
+            ){
+            SimpleStoragePoolPolicyEntity entity = new SimpleStoragePoolPolicyEntity(
+                pool,
+                kind,
+                name,
+                minimumSize,
+                maximumSize,
+                username,
+                startHour,
+                endHour
+                );
+            this.created.add(
+                entity
+                );
+            return entity;
+            }
+
+        @Override
+        public SimpleStoragePoolPolicyEntity update(
+            final SimpleStoragePoolPolicyEntity entity,
+            final SimpleStoragePoolPolicyKind kind,
+            final String name,
+            final Long minimumSize,
+            final Long maximumSize,
+            final String username,
+            final Integer startHour,
+            final Integer endHour
+            ){
+            entity.update(
+                kind,
+                name,
+                minimumSize,
+                maximumSize,
+                username,
+                startHour,
+                endHour
+                );
+            return entity;
+            }
+
+        @Override
+        public void delete(final SimpleStoragePoolPolicyEntity entity)
+            {
+            this.created.remove(
+                entity
+                );
+            }
         }
 
     /**

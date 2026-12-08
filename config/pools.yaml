@@ -79,6 +79,17 @@
 #       "units": "%"
 #       }
 #     }
+#     },
+#     {
+#     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }
 #   ]
 #
 
@@ -210,7 +221,20 @@ calycopis:
 # and end. An allocation with no end is open ended; one with no start has always
 # been available. A pool that declares no allocations gets one open ended
 # allocation from the bootstrap fallback of 1024 GiB. There is no separate
-# global capacity setting. Policies arrive in a later stage.
+# global capacity setting. A pool with no policies accepts every request for
+# its class. The supported policy kinds are:
+#
+#   size-floor      minimumSize, in GiB, inclusive.
+#   size-ceiling    maximumSize, in GiB, inclusive.
+#   owner           username, matched against the requesting identity.
+#   time-window     startHour and endHour in UTC, start inclusive, end exclusive,
+#                   with 0 <= startHour < endHour <= 24 and no overnight window.
+#
+# An invalid policy disables its pool rather than being skipped, so a
+# configuration mistake cannot silently widen a pool.
+#
+# The examples below are disabled by default. Enable a pool deliberately to
+# make it bid once the request path starts asking storage pools.
 #
 # A custom pool could declare its own allocations, for example:
 #
@@ -237,3 +261,53 @@ calycopis:
                 storageClass: BIND
                 priority: 0
                 enabled: true
+              -
+                name: general-volume
+                description: A general purpose volume storage pool.
+                storageClass: VOLUME
+                priority: 10
+                enabled: false
+              -
+                name: archive-bind
+                description: A bind storage pool for host-path-backed data.
+                storageClass: BIND
+                priority: 20
+                enabled: false
+              -
+                name: large-volume
+                description: A volume pool for requests that need at least 8 GiB.
+                storageClass: VOLUME
+                priority: 30
+                enabled: false
+                policies:
+                  -
+                    kind: size-floor
+                    name: at-least-8-gib
+                    minimumSize: 8
+              -
+                name: small-volume
+                description: A volume pool for requests that need at most 4 GiB.
+                storageClass: VOLUME
+                priority: 40
+                enabled: false
+                policies:
+                  -
+                    kind: size-ceiling
+                    name: at-most-4-gib
+                    maximumSize: 4
+              -
+                name: office-hours-volume
+                description: A volume pool for alice during UTC office hours.
+                storageClass: VOLUME
+                priority: 50
+                enabled: false
+                policies:
+                  -
+                    kind: owner
+                    name: alice-only
+                    username: alice
+                  -
+                    kind: time-window
+                    name: utc-office-hours
+                    startHour: 9
+                    endHour: 17

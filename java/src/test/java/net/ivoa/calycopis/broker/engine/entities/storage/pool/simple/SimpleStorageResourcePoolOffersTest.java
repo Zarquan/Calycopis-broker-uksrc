@@ -29,6 +29,17 @@
  *       "units": "%"
  *       }
  *     }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }
  *   ]
  *
  */
@@ -46,13 +57,19 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.threeten.extra.Interval;
 
+import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
+import net.ivoa.calycopis.broker.engine.entities.message.Message;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
+import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContextImpl;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyKind;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferBean;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQueryHandler;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageResourceCriteria;
+import net.ivoa.calycopis.openapi.spring.model.IvoaExecutionRequest;
 
 /**
  * Unit tests for the storage pool's makeOffers method.
@@ -104,19 +121,33 @@ public class SimpleStorageResourcePoolOffersTest
         {
         private final int offerLimit;
         private final StorageClass storageClass;
+        private final OfferSetRequestParserContext requestContext;
 
         private TestCriteria(
             final int offerLimit,
             final StorageClass storageClass
             ){
+            this(
+                offerLimit,
+                storageClass,
+                null
+                );
+            }
+
+        private TestCriteria(
+            final int offerLimit,
+            final StorageClass storageClass,
+            final OfferSetRequestParserContext requestContext
+            ){
             this.offerLimit = offerLimit;
             this.storageClass = storageClass;
+            this.requestContext = requestContext;
             }
 
         @Override
         public OfferSetRequestParserContext getRequestContext()
             {
-            return null;
+            return this.requestContext;
             }
 
         @Override
@@ -469,4 +500,154 @@ public class SimpleStorageResourcePoolOffersTest
             handler.getQueries().get(1).contains(VOLUME_POOL_UUID.toString())
             );
         }
+
+    /**
+     * A declining policy skips the query and records the pool and policy
+     * messages.
+     *
+     */
+    @Test
+    public void testDecliningPolicySkipsQueryAndRecordsMessages()
+        {
+        TestPool pool = new TestPool(
+            VOLUME_POOL_UUID,
+            "volume-pool",
+            StorageClass.VOLUME
+            );
+        pool.addPolicy(
+            new SimpleStoragePoolPolicyEntity(
+                pool,
+                SimpleStoragePoolPolicyKind.SIZE_CEILING,
+                "ceiling-4",
+                null,
+                4L,
+                null,
+                null,
+                null
+                )
+            );
+        OfferSetRequestParserContext request = new OfferSetRequestParserContextImpl(
+            new IvoaExecutionRequest(),
+            new IdentityEntity("alice", null)
+            );
+        RecordingQueryHandler handler = new RecordingQueryHandler(
+            makeOffers(1)
+            );
+        List<SimpleStorageOffer> offers = new ArrayList<SimpleStorageOffer>();
+        for (SimpleStorageOffer offer : pool.makeOffers(
+            new TestCriteria(4, StorageClass.VOLUME, request),
+            handler
+            ))
+            {
+            offers.add(
+                offer
+                );
+            }
+
+        Assertions.assertTrue(
+            offers.isEmpty(),
+            "A declining policy must leave the pool with no offers"
+            );
+        Assertions.assertTrue(
+            handler.getQueries().isEmpty(),
+            "A declining policy must stop the pool before it runs a query"
+            );
+
+        List<Message> messages = new ArrayList<Message>();
+        for (Message message : request.getMessages())
+            {
+            messages.add(
+                message
+                );
+            }
+        Assertions.assertEquals(
+            2,
+            messages.size(),
+            "A decline must record one pool message and one policy reason"
+            );
+        Assertions.assertEquals(
+            "urn:storage-pool-declined",
+            messages.get(0).getType(),
+            "The first message must name the declining pool"
+            );
+        Assertions.assertEquals(
+            "Storage pool [${pool}] declined the request because policy [${policy}] rejected it.",
+            messages.get(0).getTemplate(),
+            "The pool message must carry its placeholders"
+            );
+        Assertions.assertEquals(
+            "volume-pool",
+            messages.get(0).getValues().get("pool"),
+            "The pool message must carry the pool name"
+            );
+        Assertions.assertEquals(
+            "ceiling-4",
+            messages.get(0).getValues().get("policy"),
+            "The pool message must carry the policy name"
+            );
+        Assertions.assertEquals(
+            "urn:storage-policy-size-ceiling",
+            messages.get(1).getType(),
+            "The reason must carry the policy reason type"
+            );
+        }
+
+
+    /**
+     * A class mismatch short-circuits before policies and the query.
+     *
+     */
+    @Test
+    public void testClassMismatchSkipsPoliciesAndQuery()
+        {
+        TestPool pool = new TestPool(
+            VOLUME_POOL_UUID,
+            "volume-pool",
+            StorageClass.VOLUME
+            );
+        pool.addPolicy(
+            new SimpleStoragePoolPolicyEntity(
+                pool,
+                SimpleStoragePoolPolicyKind.SIZE_FLOOR,
+                "floor-1",
+                1L,
+                null,
+                null,
+                null,
+                null
+                )
+            );
+        OfferSetRequestParserContext request = new OfferSetRequestParserContextImpl(
+            new IvoaExecutionRequest(),
+            new IdentityEntity("alice", null)
+            );
+        RecordingQueryHandler handler = new RecordingQueryHandler(
+            makeOffers(1)
+            );
+        List<SimpleStorageOffer> offers = new ArrayList<SimpleStorageOffer>();
+        for (SimpleStorageOffer offer : pool.makeOffers(
+            new TestCriteria(4, StorageClass.BIND, request),
+            handler
+            ))
+            {
+            offers.add(
+                offer
+                );
+            }
+
+        Assertions.assertTrue(
+            offers.isEmpty(),
+            "A class mismatch must leave the pool with no offers"
+            );
+        Assertions.assertTrue(
+            handler.getQueries().isEmpty(),
+            "A class mismatch must not run a query"
+            );
+        Assertions.assertTrue(
+            request.getMessages().iterator().hasNext() == false,
+            "A class mismatch must not record a policy message"
+            );
+        }
+
+
     }

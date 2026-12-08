@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -65,8 +75,8 @@ import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
  * at /admin/pools/compute. Pools are off-schema, so the request and response
  * bodies are hand-written records rather than generated beans.
  *
- * This stage creates and reads pools. The update verb, ordering and policies
- * arrive with the later storage pool stages.
+ * This stage adds the update verb for priority and enabled. Policies are
+ * served by the separate storage policy controllers.
  *
  */
 @Slf4j
@@ -197,6 +207,76 @@ public class AdminStoragePoolsController
         return ResponseEntity.ok(
             response(
                 entity.get()
+                )
+            );
+        }
+
+    /**
+     * Change a storage pool's offer settings.
+     *
+     */
+    @PostMapping(
+        path = "/{uuid}",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE
+        )
+    public ResponseEntity<StoragePoolResponse> update(
+        @PathVariable("uuid") final String uuid,
+        @RequestBody final StoragePoolUpdateRequest request
+        ){
+        UUID identifier = parseUuid(
+            uuid
+            );
+        Optional<SimpleStorageResourcePoolEntity> selected = this.poolFactory.select(
+            identifier
+            );
+        if (selected.isEmpty())
+            {
+            throw new BrokerProblemException(
+                ProblemType.STORAGE_POOL_NOT_FOUND,
+                "No storage pool with identifier [" + uuid + "]."
+                );
+            }
+        if (request.priority() == null && request.enabled() == null)
+            {
+            throw new BrokerProblemException(
+                ProblemType.INVALID_STORAGE_POOL,
+                "A storage pool update needs a priority or an enabled flag."
+                );
+            }
+        if (request.priority() != null && request.priority().intValue() < 0)
+            {
+            throw new BrokerProblemException(
+                ProblemType.INVALID_STORAGE_POOL,
+                "A storage pool priority cannot be negative."
+                );
+            }
+        SimpleStorageResourcePoolEntity entity = selected.get();
+        int priority = entity.getPriority();
+        if (request.priority() != null)
+            {
+            priority = request.priority().intValue();
+            }
+        boolean enabled = entity.isEnabled();
+        if (request.enabled() != null)
+            {
+            enabled = request.enabled().booleanValue();
+            }
+        entity = this.poolFactory.update(
+            entity,
+            priority,
+            enabled
+            );
+        log.info(
+            "Updated storage pool [{}] [{}] to priority [{}] and enabled [{}]",
+            entity.getName(),
+            entity.getUuid(),
+            priority,
+            enabled
+            );
+        return ResponseEntity.ok(
+            response(
+                entity
                 )
             );
         }

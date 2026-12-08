@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -90,6 +100,15 @@ implements SimpleStorageResourcePoolEntityFactory
         }
 
     @Override
+    public List<SimpleStorageResourcePoolEntity> listEnabled(
+        final StorageClass storageClass
+        ){
+        return this.repository.findByEnabledTrueAndStorageClassOrderByPriorityAscNameAscUuidAsc(
+            storageClass
+            );
+        }
+
+    @Override
     public SimpleStorageResourcePoolEntity create(
         final String name,
         final String description,
@@ -127,6 +146,23 @@ implements SimpleStorageResourcePoolEntityFactory
                 enabled,
                 storageClass
                 )
+            );
+        }
+
+    @Override
+    public SimpleStorageResourcePoolEntity update(
+        final SimpleStorageResourcePoolEntity entity,
+        final int priority,
+        final boolean enabled
+        ){
+        entity.setPriority(
+            priority
+            );
+        entity.setEnabled(
+            enabled
+            );
+        return this.repository.save(
+            entity
             );
         }
 

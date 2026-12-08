@@ -18,10 +18,10 @@ todos:
     status: completed
   - id: "stage-6"
     content: "Stage 6: the storage pool makes storage offers"
-    status: in-progress
+    status: completed
   - id: "stage-7"
     content: "Stage 7: several storage pools, each with its own policy"
-    status: pending
+    status: in-progress
   - id: "stage-8"
     content: "Stage 8: the provisional compute-and-storage pipeline"
     status: pending
@@ -868,11 +868,17 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #238](https://github.com/uksrc/Calycopis-broker/pull/238) at `122105ff`;
   its plan is
   [20261202-01-storage-reservations-join-their-pool-and-class](20261202-01-storage-reservations-join-their-pool-and-class-f0b4d184.plan.md).
-  Stage 6, the storage pool makes storage offers, is in progress on branch
-  `20261207-zrq-the-storage-pool-makes-storage-offers` from `main` at
-  `122105ff`, with its plan at
+  Stage 6, the storage pool makes storage offers, was implemented on branch
+  `20261207-zrq-the-storage-pool-makes-storage-offers`, commit `8321539a`, and
+  is merged on `main` as
+  [PR #240](https://github.com/uksrc/Calycopis-broker/pull/240) at `53742dc5`;
+  its plan is
   [20261207-01-the-storage-pool-makes-storage-offers](20261207-01-the-storage-pool-makes-storage-offers-2556f339.plan.md).
-  Stages 7–11 remain planned. The compute pool prerequisite is complete and
+  Stage 7, several storage pools each with its own policy, is in progress on
+  branch `20261207-zrq-several-storage-pools-each-with-its-own-policy` from
+  `main` at `53742dc5`, with its plan at
+  [20261207-02-several-storage-pools-each-with-its-own-policy](20261207-02-several-storage-pools-each-with-its-own-policy-f7c0767b.plan.md).
+  Stages 8–11 remain planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -954,6 +960,16 @@ AIMetrics: [
     },
     {
     "interval": "2026-12-07T15:40:00/2026-12-07T16:25:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

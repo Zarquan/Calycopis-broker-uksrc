@@ -58,6 +58,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -366,6 +376,55 @@ public class PoolsSettingsImplTest
                         );
                     }
                 );
+        }
+
+    /**
+     * A configured storage policy must reach the settings bean.
+     *
+     */
+    @Test
+    public void testBindsConfiguredStoragePolicy()
+        {
+        contextRunner
+            .withPropertyValues(
+                "calycopis.broker.pools.storage[0].name=archive",
+                "calycopis.broker.pools.storage[0].policies[0].kind=size-floor",
+                "calycopis.broker.pools.storage[0].policies[0].name=floor-8",
+                "calycopis.broker.pools.storage[0].policies[0].minimumSize=8"
+                )
+            .run(
+                context -> {
+                    PoolsSettings settings = context.getBean(
+                        PoolsSettings.class
+                        );
+                    StoragePoolSpec spec = settings.getStorage().get(0);
+                    Assertions.assertNotNull(
+                        spec.getPolicies(),
+                        "The configured storage policies must not be null"
+                        );
+                    Assertions.assertEquals(
+                        1,
+                        spec.getPolicies().size(),
+                        "One configured storage policy must reach the settings bean"
+                        );
+                    StoragePolicySpec policy = spec.getPolicies().get(0);
+                    Assertions.assertEquals(
+                        "size-floor",
+                        policy.getKind(),
+                        "The configured policy kind must reach the settings bean"
+                        );
+                    Assertions.assertEquals(
+                        "floor-8",
+                        policy.getName(),
+                        "The configured policy name must reach the settings bean"
+                        );
+                    Assertions.assertEquals(
+                        8L,
+                        policy.getMinimumSize().longValue(),
+                        "The configured policy minimum must reach the settings bean"
+                        );
+                }
+            );
         }
 
     /**

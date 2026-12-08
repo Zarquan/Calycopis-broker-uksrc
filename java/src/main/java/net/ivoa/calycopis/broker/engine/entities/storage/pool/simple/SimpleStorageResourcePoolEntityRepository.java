@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -39,6 +49,7 @@ import java.util.List;
 import java.util.Optional;
 
 import net.ivoa.calycopis.broker.engine.entities.component.AbstractEntityRepository;
+import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 
 /**
  * The persistence interface for storage pools, free of Spring.
@@ -62,5 +73,13 @@ extends AbstractEntityRepository<SimpleStorageResourcePoolEntity>
      *
      */
     public List<SimpleStorageResourcePoolEntity> findAll();
+
+    /**
+     * List enabled pools of one class in offer order.
+     *
+     */
+    public List<SimpleStorageResourcePoolEntity> findByEnabledTrueAndStorageClassOrderByPriorityAscNameAscUuidAsc(
+        final StorageClass storageClass
+        );
 
     }
