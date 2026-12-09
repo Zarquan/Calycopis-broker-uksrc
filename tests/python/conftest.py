@@ -148,8 +148,17 @@
 #       "value": 5,
 #       "units": "%"
 #       }
-#     }
-#   ]
+#     },
+#     {
+#     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }]
 #
 
 """
@@ -690,6 +699,9 @@ TEST_POOL_NAME_PREFIXES = (
     "policy-second-",
     "states-reservation-pool-",
     "metrics-pool-",
+    "storage-",
+    "storage-alloc-pool-",
+    "storage-policy-pool-",
 )
 
 
@@ -716,6 +728,28 @@ def _disarm_non_default_pools():
         admin_request(
             "POST",
             f"/admin/pools/compute/{pool['uuid']}",
+            {"enabled": False},
+        )
+
+
+def _disarm_non_default_storage_pools():
+    """Disable enabled storage pools created by the tests.
+
+    Stage 8 asks every enabled storage pool of a result's class. A test pool
+    left enabled would bid in later offer and state tests, so disarm the
+    prefixes those tests use.
+    """
+    status, body = admin_request("GET", "/admin/pools/storage")
+    if status != 200:
+        return
+    for pool in json.loads(body):
+        if not pool["enabled"]:
+            continue
+        if not pool["name"].startswith(TEST_POOL_NAME_PREFIXES):
+            continue
+        admin_request(
+            "POST",
+            f"/admin/pools/storage/{pool['uuid']}",
             {"enabled": False},
         )
 
@@ -772,6 +806,7 @@ def disarm_leftover_pools(seed_identities):
     """
     if _server_reachable():
         _disarm_non_default_pools()
+        _disarm_non_default_storage_pools()
     yield
 
 
@@ -786,6 +821,7 @@ def disarm_test_pools():
     yield
     if _server_reachable():
         _disarm_non_default_pools()
+        _disarm_non_default_storage_pools()
 
 
 @pytest.fixture(scope="session")

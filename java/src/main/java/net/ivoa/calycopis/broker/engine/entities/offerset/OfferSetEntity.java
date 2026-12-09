@@ -48,8 +48,27 @@
  *       "value": 2,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T15:49:00/2026-12-09T15:55:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 package net.ivoa.calycopis.broker.engine.entities.offerset;
@@ -77,10 +96,12 @@ import net.ivoa.calycopis.broker.engine.entities.profiling.ProfilingEntryEntity;
 import net.ivoa.calycopis.broker.engine.entities.profiling.ProfilingTarget;
 import net.ivoa.calycopis.broker.engine.entities.session.AbstractExecutionSession;
 import net.ivoa.calycopis.broker.engine.entities.session.AbstractExecutionSessionEntity;
+import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.util.ListWrapper;
 import net.ivoa.calycopis.broker.engine.util.URIBuilder;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractExecutionSession;
 import net.ivoa.calycopis.openapi.spring.model.IvoaOfferSetResponse;
+import net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase;
 import net.ivoa.calycopis.openapi.spring.model.IvoaOfferSetResponse.ResultEnum;
 
 @Slf4j
@@ -172,7 +193,7 @@ implements OfferSet, ProfilingTarget
     public Iterable<AbstractExecutionSession> getOffers()
         {
         return new ListWrapper<AbstractExecutionSession, AbstractExecutionSessionEntity>(
-            this.executions
+            this.getVisibleExecutions()
             ){
             public AbstractExecutionSession wrap(final AbstractExecutionSessionEntity inner)
                 {
@@ -188,7 +209,7 @@ implements OfferSet, ProfilingTarget
     public Iterable<AbstractExecutionSessionEntity> getOfferEntities()
         {
         return new ListWrapper<AbstractExecutionSessionEntity, AbstractExecutionSessionEntity>(
-            this.executions
+            this.getVisibleExecutions()
             ){
             public AbstractExecutionSessionEntity wrap(final AbstractExecutionSessionEntity inner)
                 {
@@ -199,7 +220,51 @@ implements OfferSet, ProfilingTarget
 
     public void addExecutionSession(final AbstractExecutionSessionEntity execution)
         {
-        executions.add(execution);
+        executions.add(
+            execution
+            );
+        }
+
+    /**
+     * The execution sessions that may appear as offers.
+     *
+     * Rejected provisional candidates stay in the database for diagnostics,
+     * but they are not offers in the response.
+     *
+     */
+    private List<AbstractExecutionSessionEntity> getVisibleExecutions()
+        {
+        //
+        // TODO Revisit the cost of filtering on every access, once the debug
+        // timings show how much time this takes. See issue #244.
+        //
+        log.debug(
+            "Filtering execution sessions for offers [{}]",
+            this.executions.size()
+            );
+        long startNanos = System.nanoTime();
+        List<AbstractExecutionSessionEntity> visible = new ArrayList<AbstractExecutionSessionEntity>();
+        for (AbstractExecutionSessionEntity execution : this.executions)
+            {
+            if (execution instanceof SimpleExecutionSessionEntity simple)
+                {
+                if (simple.getPhase() == IvoaSimpleExecutionSessionPhase.REJECTED)
+                    {
+                    continue;
+                    }
+                }
+            visible.add(
+                execution
+                );
+            }
+        long elapsedNanos = System.nanoTime() - startNanos;
+        log.debug(
+            "Filtered execution sessions for offers [{}][{}] in [{}] ns",
+            this.executions.size(),
+            visible.size(),
+            elapsedNanos
+            );
+        return visible;
         }
 
     /**
@@ -284,7 +349,7 @@ implements OfferSet, ProfilingTarget
             );
         bean.setOffers(
             new ListWrapper<IvoaAbstractExecutionSession, AbstractExecutionSessionEntity>(
-                this.executions
+                this.getVisibleExecutions()
                 ){
                 public IvoaAbstractExecutionSession wrap(final AbstractExecutionSessionEntity inner)
                     {

@@ -38,8 +38,17 @@
  *       "value": 5,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -58,6 +67,7 @@ import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionS
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageLinker;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.SimpleStorageReservationEntity;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.docker.DockerStorageLinker;
 import net.ivoa.calycopis.broker.engine.functional.platform.Platform;
 import net.ivoa.calycopis.broker.engine.functional.platform.docker.DockerClientFactory;
@@ -100,6 +110,22 @@ implements DockerVolumeMountStorageReservation
         super(
             session,
             result
+            );
+        }
+
+    /**
+     * Constructor used when building from a storage offer.
+     *
+     */
+    public DockerVolumeMountStorageReservationEntity(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        ){
+        super(
+            session,
+            result,
+            offer
             );
         }
 

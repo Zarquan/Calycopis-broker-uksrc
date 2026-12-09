@@ -38,8 +38,27 @@
  *       "value": 10,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T15:48:00/2026-12-09T15:50:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 1,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -50,8 +69,10 @@ import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceValidator;
+import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.functional.validator.Validator;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractStorageResource;
 
@@ -106,6 +127,19 @@ extends Validator<IvoaAbstractStorageResource, AbstractStorageReservationEntity>
          *
          */
         public void setPool(final AbstractStorageResourcePoolEntity pool);
+
+        /**
+         * Build an entity from this result and a storage offer.
+         *
+         */
+        default AbstractStorageReservationEntity build(
+            final SimpleExecutionSessionEntity session,
+            final SimpleStorageOffer offer
+            ){
+            throw new UnsupportedOperationException(
+                "Storage result does not support offer-based building"
+                );
+            }
 
         }
 

@@ -108,8 +108,17 @@
  *       "value": 1,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 package net.ivoa.calycopis.broker.engine.entities.offerset;
@@ -444,166 +453,5 @@ implements OfferSetRequestParser
         }
 
     
-    @Override
-    public OfferSetEntity stageTwo(final Platform platform, final OfferSetEntity offersetEntity, final OfferSetRequestParserContext offersetContext, int offerCount)
-        {
-        log.debug("stageTwo(Platform , OfferSetEntity, OfferSetRequestParserContext)");
-        log.debug("Context valid [{}]", offersetContext.valid());
 
-        //
-        // Start profiling this method.
-        ProfilingEntry profiling = profilingEntryFactory.create(
-            this.getClass().getName(),
-            "stageTwo"
-            );
-        offersetEntity.addProfilingEntry(
-            profiling
-            );
-
-        //
-        // Start with NO, and set to YES when we have at least one offer.
-        offersetEntity.setResult(
-            IvoaOfferSetResponse.ResultEnum.NO
-            );
-        //
-        // If everything is OK.
-        log.debug("Context valid [{}]", offersetContext.valid());
-        if (offersetContext.valid())
-            {
-            //
-            // Generate some offers ..
-            log.debug("---- ---- ---- ----");
-            log.debug("Generating offers ....");
-            log.debug("Execution start [{}]", offersetContext.getStartInterval());
-            log.debug("Execution duration [{}]", offersetContext.getExecutionDuration());
-
-            log.debug("Min cores [{}]",  offersetContext.getTotalMinCores());
-            log.debug("Max cores [{}]",  offersetContext.getTotalMaxCores());
-            log.debug("Min memory [{}]", offersetContext.getTotalMinMemory());
-            log.debug("Max memory [{}]", offersetContext.getTotalMaxMemory());
-
-            log.debug("---- ---- ---- ----");
-
-            //
-            // This is a mixture of Simple and Abstract compute resources.
-            // This is a mixture of a single offer and multiple compute resources.
-            // This creates a session from a compute resource offer.
-            
-            //
-            // Generate a list of offers for our criteria.
-            Iterable<SimpleComputeOffer> computeOffers =  platform.getComputeOfferFactory().generate(
-                offersetContext,
-                offerCount,
-                offersetEntity
-                );
-            //
-            // Transfer every message to the entity after generation, so the
-            // reasons a pool policy added while declining are included.
-            //
-            offersetEntity.claimMessages(
-                offersetContext.getMessages()
-                );
-            //
-            // Create an ExecutionSession for each offer.
-            for (SimpleComputeOffer computeOffer : computeOffers)
-                {
-                log.debug("OfferBlock [{}]", computeOffer.getOfferStartInterval());
-                // TODO Fix this nasty class cast ....
-                // Needed because the platform returns an AbstractExecutionSessionEntityFactory, which creates an AbstractExecutionSessionEntity.
-                // To make this work we need to go down the rabbit hole and change all the things that use SimpleExecutionSessionEntity to use AbstractExecutionSessionEntity.
-                // TODO Later ...
-                SimpleExecutionSessionEntity executionSessionEntity = platform.getExecutionSessionEntityFactory().create(
-                    offersetEntity,
-                    offersetContext,
-                    computeOffer
-                    );
-                log.debug("ExecutionEntity [{}]", executionSessionEntity);
-
-                //
-                // Build a new ExecutableEntity and add it to our SessionEntity.
-                executionSessionEntity.setExecutable(
-                    offersetContext.getExecutableResult().build(
-                        executionSessionEntity
-                        )
-                    );
-
-                //
-                // Add our compute resources.
-                // TODO context can have multiple compute resources, we only track one.
-                // TODO context handles abstract compute resources, but the resource offer is type specific. 
-                AbstractComputeReservationEntity computeReservationEntity = null;
-                for (AbstractComputeReservationValidator.Result result : offersetContext.getComputeValidatorResults())
-                    {
-                    computeReservationEntity = ((SimpleComputeReservationValidator.Result) result).build(
-                        executionSessionEntity,
-                        computeOffer
-                        );
-                    }
-                //
-                // Add our storage resources.
-                for (AbstractStorageReservationValidator.Result result : offersetContext.getStorageValidatorResults())
-                    {
-                    result.build(
-                        executionSessionEntity
-                        );
-                    }
-                //
-                // Add our data resources.
-                for (AbstractDataResourceValidator.Result result : offersetContext.getDataValidatorResults())
-                    {
-                    result.build(
-                        executionSessionEntity
-                        );
-                    }
-                //
-                // Add our volume mounts to the compute resource.
-                if (computeReservationEntity instanceof SimpleComputeReservationEntity simpleCompute)
-                    {
-                    for (AbstractVolumeMountValidator.Result result : offersetContext.getVolumeValidatorResults())
-                        {
-                        result.build(
-                            simpleCompute
-                            );
-                        }
-                    }
-
-                //
-                // Add platform costs and metrics to the session.
-                platform.populateCostsAndMetrics(
-                    executionSessionEntity,
-                    computeReservationEntity,
-                    offersetContext
-                    );
-
-                //
-                // Schedule an ExpireSessionRequest for the session, so that
-                // unaccepted (OFFERED) sessions are expired when their expiry
-                // time is reached.
-                platform.getProcessingRequestFactory().getSessionProcessingRequestFactory().createExpireSessionRequest(
-                    executionSessionEntity
-                    );
-
-                //
-                // Confirm we have at least one result.
-                offersetEntity.setResult(
-                    IvoaOfferSetResponse.ResultEnum.YES
-                    );
-                }
-            }
-        else {
-            //
-            // An invalid request never reaches offer generation, so claim its
-            // validation messages here.
-            //
-            offersetEntity.claimMessages(
-                offersetContext.getMessages()
-                );
-            }
-
-        //
-        // Stop profiling this method.
-        profiling.end();
-
-        return offersetEntity;
-        }
     }

@@ -37,12 +37,23 @@
  *       "value": 43,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.storage.simple;
+
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 
 import java.net.URI;
 
@@ -136,6 +147,54 @@ implements SimpleStorageReservation
         this.maxrequestedsize = maxsize;
         this.minofferedsize   = minsize;
         this.maxofferedsize   = maxsize;
+        }
+
+    /**
+     * Protected constructor used when building from a storage offer.
+     *
+     */
+    protected SimpleStorageReservationEntity(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        ){
+        super(
+            session,
+            result,
+            offer
+            );
+
+        IvoaSimpleStorageSize requested = null;
+        if (result.getObject() instanceof IvoaSimpleStorageResource simple)
+            {
+            requested = simple.getSize();
+            }
+
+        Long minsize = DEFAULT_SIZE_GIB;
+        Long maxsize = DEFAULT_SIZE_GIB;
+        if (requested != null)
+            {
+            if (requested.getMin() != null)
+                {
+                minsize = requested.getMin();
+                }
+            if (requested.getMax() != null)
+                {
+                maxsize = requested.getMax();
+                }
+            else {
+                maxsize = minsize;
+                }
+            }
+        if (maxsize < minsize)
+            {
+            maxsize = minsize;
+            }
+
+        this.minrequestedsize = minsize;
+        this.maxrequestedsize = maxsize;
+        this.minofferedsize   = offer.getMinSize();
+        this.maxofferedsize   = offer.getMaxSize();
         }
 
     /**

@@ -47,8 +47,17 @@
  *       "value": 5,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -62,6 +71,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.storage.simple.SimpleStorageReservationEntity;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.functional.platform.Platform;
 import net.ivoa.calycopis.broker.engine.functional.processing.action.ProcessingAction;
 import net.ivoa.calycopis.broker.engine.functional.processing.action.mock.MockActionBuilder;
@@ -102,6 +112,22 @@ implements MockSimpleStorageReservation
         super(
             session,
             result
+            );
+        }
+
+    /**
+     * Constructor used when building from a storage offer.
+     *
+     */
+    protected MockSimpleStorageReservationEntity(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        ){
+        super(
+            session,
+            result,
+            offer
             );
         }
 

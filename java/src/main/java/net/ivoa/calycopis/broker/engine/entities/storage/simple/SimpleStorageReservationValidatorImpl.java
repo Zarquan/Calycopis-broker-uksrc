@@ -57,8 +57,27 @@
  *       "value": 5,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T15:48:00/2026-12-09T15:50:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 1,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 package net.ivoa.calycopis.broker.engine.entities.storage.simple;
@@ -70,6 +89,7 @@ import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservat
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidatorImpl;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.functional.validator.Validator;
 import net.ivoa.calycopis.broker.engine.functional.validator.ValidatorTools;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractStorageResource;
@@ -166,6 +186,19 @@ implements SimpleStorageReservationValidator
                     this.entity = SimpleStorageReservationValidatorImpl.this.entityFactory.create(
                         session,
                         this
+                        );
+                    return this.entity;
+                    }
+
+                @Override
+                public AbstractStorageReservationEntity build(
+                    final SimpleExecutionSessionEntity session,
+                    final SimpleStorageOffer offer
+                    ){
+                    this.entity = SimpleStorageReservationValidatorImpl.this.entityFactory.create(
+                        session,
+                        this,
+                        offer
                         );
                     return this.entity;
                     }

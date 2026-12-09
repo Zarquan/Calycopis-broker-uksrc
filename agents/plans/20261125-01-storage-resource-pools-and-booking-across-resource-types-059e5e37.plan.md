@@ -21,10 +21,10 @@ todos:
     status: completed
   - id: "stage-7"
     content: "Stage 7: several storage pools, each with its own policy"
-    status: in-progress
+    status: completed
   - id: "stage-8"
     content: "Stage 8: the provisional compute-and-storage pipeline"
-    status: pending
+    status: in-progress
   - id: "stage-9"
     content: "Stage 9: confirmation, release and concurrency hardening"
     status: pending
@@ -874,11 +874,17 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #240](https://github.com/uksrc/Calycopis-broker/pull/240) at `53742dc5`;
   its plan is
   [20261207-01-the-storage-pool-makes-storage-offers](20261207-01-the-storage-pool-makes-storage-offers-2556f339.plan.md).
-  Stage 7, several storage pools each with its own policy, is in progress on
-  branch `20261207-zrq-several-storage-pools-each-with-its-own-policy` from
-  `main` at `53742dc5`, with its plan at
+  Stage 7, several storage pools each with its own policy, was implemented on
+  branch `20261207-zrq-several-storage-pools-each-with-its-own-policy`, commit
+  `6fecbc30`, and is merged on `main` as
+  [PR #241](https://github.com/uksrc/Calycopis-broker/pull/241) at `2916a7c0`;
+  its plan is
   [20261207-02-several-storage-pools-each-with-its-own-policy](20261207-02-several-storage-pools-each-with-its-own-policy-f7c0767b.plan.md).
-  Stages 8–11 remain planned. The compute pool prerequisite is complete and
+  Stage 8, the provisional compute-and-storage pipeline, is implemented and
+  verified on branch `20261208-zrq-the-provisional-compute-and-storage-pipeline`
+  from `main` at `2916a7c0`, with its plan at
+  [20261208-01-the-provisional-compute-and-storage-pipeline](20261208-01-the-provisional-compute-and-storage-pipeline-5a992e75.plan.md).
+  Stages 9–11 remain planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -970,6 +976,16 @@ AIMetrics: [
     },
     {
     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

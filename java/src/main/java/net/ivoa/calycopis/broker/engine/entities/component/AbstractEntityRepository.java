@@ -18,7 +18,18 @@
  *   </meta:licence>
  * </meta:header>
  *
- * AIMetrics: []
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
  * 
  */
 package net.ivoa.calycopis.broker.engine.entities.component;
@@ -42,5 +53,11 @@ public interface AbstractEntityRepository<EntityType>
      * 
      */
     public <ActualType extends EntityType> ActualType save(ActualType entity);
+
+    /**
+     * Flush pending changes to the persistence layer.
+     *
+     */
+    public void flush();
 
     }
