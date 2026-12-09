@@ -198,6 +198,16 @@
  *       "value": 5,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -598,6 +608,12 @@ implements DockerPlatform
     public SimpleStorageReservationQueryHandler getStorageReservationQueryHandler()
         {
         return this.storageReservationQueryHandler;
+        }
+
+    @Override
+    public SimpleStorageResourcePoolEntityFactory getStorageResourcePoolFactory()
+        {
+        return this.storageResourcePoolFactory;
         }
 
     @Autowired

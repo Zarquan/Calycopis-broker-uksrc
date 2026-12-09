@@ -78,8 +78,17 @@
  *       "value": 10,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -109,6 +118,7 @@ import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceValida
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 import net.ivoa.calycopis.broker.engine.entities.volume.AbstractVolumeMountEntity;
 import net.ivoa.calycopis.broker.engine.util.ListWrapper;
 import net.ivoa.calycopis.broker.engine.util.URIBuilder;
@@ -141,8 +151,8 @@ implements AbstractStorageReservation
         }
 
     /**
-     * Protected constructor used by derived classes.
-     * 
+     * Protected constructor used by derived classes on the direct path.
+     *
      */
     protected AbstractStorageReservationEntity(
         final SimpleExecutionSessionEntity session,
@@ -152,19 +162,73 @@ implements AbstractStorageReservation
             result.getMeta(),
             session.getOwner()
             );
+        this.init(
+            session,
+            result,
+            null
+            );
+        }
 
-        //
-        // A reservation is always made under one pool and one class. The
-        // direct path resolves the default pool in the entity factory, and a
-        // later stage will resolve it from a storage offer.
-        AbstractStorageResourcePoolEntity pool = result.getPool();
+    /**
+     * Protected constructor used by derived classes when building from an offer.
+     *
+     */
+    protected AbstractStorageReservationEntity(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        ){
+        super(
+            result.getMeta(),
+            session.getOwner()
+            );
+        if (offer == null)
+            {
+            throw new IllegalArgumentException(
+                "A storage offer is required"
+                );
+            }
+        this.init(
+            session,
+            result,
+            offer
+            );
+        }
+
+    /**
+     * Initialise the common reservation fields from a result and an optional
+     * offer. A null offer means the direct path, where the pool has already
+     * been stamped on the result.
+     *
+     */
+    private void init(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        ){
+        AbstractStorageResourcePoolEntity pool;
+        StorageClass storageClass;
+        if (offer == null)
+            {
+            pool = result.getPool();
+            storageClass = result.getStorageClass();
+            }
+        else {
+            pool = offer.getPool();
+            storageClass = offer.getStorageClass();
+            if (storageClass != result.getStorageClass())
+                {
+                throw new IllegalStateException(
+                    "Storage offer class [" + storageClass + "] does not match result class [" + result.getStorageClass() + "]"
+                    );
+                }
+            }
         if (pool == null)
             {
             throw new IllegalStateException(
                 "A storage reservation requires a storage pool"
                 );
             }
-        StorageClass storageClass = result.getStorageClass();
         if (storageClass == null)
             {
             throw new IllegalStateException(
@@ -185,10 +249,6 @@ implements AbstractStorageReservation
             this
             );
 
-        //
-        // A storage reservation holds the compute candidate's window. The
-        // parser builds compute before storage, and the compute reservation
-        // already carries the offer-derived absolute schedule.
         AbstractComputeReservationEntity compute = session.getComputeReservation();
         if (compute == null)
             {
@@ -197,48 +257,46 @@ implements AbstractStorageReservation
                 );
             }
 
-        //
-        // The latest data resource must finish preparing when compute starts
-        // preparing, so storage has to be available before every data
-        // preparation. The data entities are built after storage, but the
-        // validator result carries their prepare durations.
-        long dataPrepareSeconds = maxDataPrepareDuration(result);
-        long storageAvailableStartSeconds = compute.getPrepareStartInstantSeconds() - dataPrepareSeconds;
-        long storageAvailableEndSeconds = compute.getAvailableStartInstantSeconds() + compute.getAvailableDurationSeconds();
-
-        //
-        // Storage prepares before it becomes available, and stays available
-        // through data download and compute execution.
-        this.prepareDurationSeconds     = result.getPrepareDuration();
-        this.prepareStartInstantSeconds = storageAvailableStartSeconds - this.prepareDurationSeconds;
-        this.availableStartInstantSeconds  = storageAvailableStartSeconds;
-        this.availableStartDurationSeconds = 0L;
-        this.availableDurationSeconds      = storageAvailableEndSeconds - storageAvailableStartSeconds;
-
-        //
-        // Release after the compute release ends. The lifecycle rules still
-        // wait for the dependent compute and data resources to be RELEASED.
-        this.releaseDurationSeconds     = result.getReleaseDuration();
-        this.releaseStartInstantSeconds = compute.getReleaseStartInstantSeconds() + compute.getReleaseDurationSeconds();
-
-        }
-
-    /**
-     * The largest prepare duration among the data resources this storage serves.
-     *
-     */
-    private static long maxDataPrepareDuration(final AbstractStorageReservationValidator.Result result)
-        {
-        long max = 0L;
-        for (AbstractDataResourceValidator.Result dataResult : result.getDataResourceResults())
+        StorageReservationWindow window = StorageReservationWindow.of(
+            compute,
+            result
+            );
+        if (offer != null)
             {
-            Long duration = dataResult.getPrepareDuration();
-            if ((duration != null) && (duration > max))
+            long offerStart = offer.getOfferStartInstant().getEpochSecond();
+            long offerEnd = offer.getOfferStartInstant().plus(
+                offer.getOfferDuration()
+                ).getEpochSecond();
+            if ((offerStart != window.getPrepareStart()) || (offerEnd != window.getReleaseEnd()))
                 {
-                max = duration;
+                throw new IllegalStateException(
+                    "Storage offer interval [" + offerStart + ".." + offerEnd
+                        + "] does not match the required window ["
+                        + window.getPrepareStart() + ".." + window.getReleaseEnd() + "]"
+                    );
                 }
             }
-        return max;
+
+        this.prepareDurationSeconds     = durationOf(
+            result.getPrepareDuration()
+            );
+        this.prepareStartInstantSeconds = window.getPrepareStart();
+        this.availableStartInstantSeconds  = window.getAvailableStart();
+        this.availableStartDurationSeconds = 0L;
+        this.availableDurationSeconds      = window.getAvailableEnd() - window.getAvailableStart();
+        this.releaseDurationSeconds        = durationOf(
+            result.getReleaseDuration()
+            );
+        this.releaseStartInstantSeconds    = window.getReleaseStart();
+        }
+
+    private static long durationOf(final Long duration)
+        {
+        if (duration == null)
+            {
+            return 0L;
+            }
+        return duration.longValue();
         }
 
     @JoinColumn(name = "session", referencedColumnName = "uuid", nullable = false)

@@ -18,6 +18,19 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
+ *
  *
  */
 
@@ -71,5 +84,10 @@ implements FactoryBase, SimpleExecutionSessionEntityRepository
     public Iterable<SimpleExecutionSessionEntity> findByPhase(final IvoaSimpleExecutionSessionPhase phase)
         {
         return inner.findByPhase(phase);
+        }
+    @Override
+    public void flush()
+        {
+        inner.flush();
         }
     }

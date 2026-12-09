@@ -109,6 +109,17 @@
 #       "units": "%"
 #       }
 #     }
+#     },
+#     {
+#     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 5,
+#       "units": "%"
+#       }
+#     }
 #   ]
 #
 
@@ -167,6 +178,25 @@ class StateDatabase:
                 uuid = %s
             """,
             (session_uuid,),
+        )
+
+    def sessions_for_offerset(self, offerset_uuid):
+        """The sessions whose parent offer set is the given identifier."""
+        return self._select_all(
+            """
+            SELECT
+                s.uuid,
+                s.phase
+            FROM
+                simpleexecutionsessions s
+            JOIN
+                abstractexecutionsessions a
+            ON
+                a.uuid = s.uuid
+            WHERE
+                a.offerset = %s
+            """,
+            (offerset_uuid,),
         )
 
     def default_pool_uuid(self):
@@ -464,6 +494,48 @@ class StateDatabase:
             (session_uuid,),
         )
         return [row[0] for row in rows]
+
+    def storage_reservations(self, session_uuid):
+        """
+        Every stored storage reservation for a session.
+
+        Returns one tuple per reservation with pool, class, sizes and the
+        lifecycle schedule, in the order the database returns them.
+        """
+        rows = self._select_all(
+            """
+            SELECT
+                s.pool,
+                s.storageclass,
+                z.minrequestedsize,
+                z.maxrequestedsize,
+                z.minofferedsize,
+                z.maxofferedsize,
+                lc.prepare_start_instant_seconds,
+                lc.prepare_duration_seconds,
+                lc.available_start_instant_seconds,
+                lc.available_start_duration_seconds,
+                lc.available_duration_seconds,
+                lc.release_start_instant_seconds,
+                lc.release_duration_seconds
+            FROM
+                abstractstoragereservations s
+            JOIN
+                lifecyclecomponents lc
+            ON
+                lc.uuid = s.uuid
+            JOIN
+                simplestoragereservations z
+            ON
+                z.uuid = s.uuid
+            WHERE
+                s.session = %s
+            ORDER BY
+                s.uuid
+            """,
+            (session_uuid,),
+        )
+        return rows
 
     def storage_reservation(self, session_uuid):
         """

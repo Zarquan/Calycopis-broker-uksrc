@@ -18,6 +18,27 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-09T06:45:00/2026-12-09T07:35:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T15:48:00/2026-12-09T15:50:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 1,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -25,6 +46,7 @@ package net.ivoa.calycopis.broker.engine.entities.storage;
 
 import net.ivoa.calycopis.broker.engine.entities.component.LifecycleComponentEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
+import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
 
 /**
  *
@@ -41,5 +63,21 @@ extends LifecycleComponentEntityFactory<AbstractStorageReservationEntity>
         final SimpleExecutionSessionEntity session,
         final AbstractStorageReservationValidator.Result result
         );
+
+    /**
+     * Create a storage reservation from a storage offer.
+     *
+     */
+    public AbstractStorageReservationEntity create(
+        final SimpleExecutionSessionEntity session,
+        final AbstractStorageReservationValidator.Result result,
+        final SimpleStorageOffer offer
+        );
+
+    /**
+     * Flush pending storage reservation writes.
+     *
+     */
+    public void flush();
 
     }
