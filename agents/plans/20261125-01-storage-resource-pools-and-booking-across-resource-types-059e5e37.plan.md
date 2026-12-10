@@ -892,7 +892,10 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [20261209-01-confirmation-release-and-concurrency-hardening](20261209-01-confirmation-release-and-concurrency-hardening-88f89cce.plan.md).
   Java: 191 tests, Docker: 228, Mock: 222, Docker storage state tests: 7,
   release/abandonment tests: 4, storage atomicity tests: 3,
-  allocation-booking race tests: 2.
+  allocation-booking race tests: 2. Commit `8618a3f5` is on
+  [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246), which is open.
+  The GitHub Copilot review follow-up is implemented and verified at
+  [20261210-01-stage-9-review-follow-up](20261210-01-stage-9-review-follow-up-db553372.plan.md).
   Stages 10–11 remain planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
@@ -1025,6 +1028,26 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-09T18:35:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-10T10:51:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-10T12:08:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

@@ -48,6 +48,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }]
  *
  */
@@ -110,6 +120,11 @@ implements SimpleExecutionSessionEntityUpdater
             // the same offer set so two concurrent accepts cannot both observe
             // their session as OFFERED.
             //
+            //
+            // The offer-set key is the normal path. The session key is a
+            // defensive fallback for a session with no parent; candidates
+            // created by the offer-set pipeline always have one.
+            //
             String lockKey;
             if (optional.get().getOfferSetEntity() == null)
                 {
@@ -133,6 +148,18 @@ implements SimpleExecutionSessionEntityUpdater
                         {
                         log.warn("Session disappeared during accept [{}]", uuid);
                         return Optional.empty();
+                        }
+                    if (current.get().getPhase() != IvoaSimpleExecutionSessionPhase.OFFERED)
+                        {
+                        log.debug(
+                            "Rejecting accept for session [{}] in phase [{}]",
+                            uuid,
+                            current.get().getPhase()
+                            );
+                        throw InvalidExecutionSessionUpdateException.invalidTransition(
+                            current.get().getPhase().toString(),
+                            IvoaSimpleExecutionSessionPhase.ACCEPTED.toString()
+                            );
                         }
                     return Optional.of(
                         this.platform.getExecutionSessionEntityFactory().save(
@@ -292,17 +319,29 @@ implements SimpleExecutionSessionEntityUpdater
                         {
                         if (sibling instanceof SimpleExecutionSessionEntity siblingSession)
                             {
-                            if (siblingSession.getPhase() == IvoaSimpleExecutionSessionPhase.OFFERED)
+                            Optional<SimpleExecutionSessionEntity> siblingCurrent = this.platform.getExecutionSessionEntityFactory().refresh(
+                                siblingSession.getUuid()
+                                );
+                            if (siblingCurrent.isEmpty())
+                                {
+                                log.debug(
+                                    "Skipping disappeared sibling [{}]",
+                                    siblingSession.getUuid()
+                                    );
+                                continue;
+                                }
+                            SimpleExecutionSessionEntity currentSibling = siblingCurrent.get();
+                            if (currentSibling.getPhase() == IvoaSimpleExecutionSessionPhase.OFFERED)
                                 {
                                 reject(
-                                    siblingSession
+                                    currentSibling
                                     );
                                 this.platform.getExecutionSessionEntityFactory().save(
-                                    siblingSession
+                                    currentSibling
                                     );
                                 SessionComponentReleaseScheduler.schedule(
                                     this.platform,
-                                    siblingSession
+                                    currentSibling
                                     );
                                 }
                             }

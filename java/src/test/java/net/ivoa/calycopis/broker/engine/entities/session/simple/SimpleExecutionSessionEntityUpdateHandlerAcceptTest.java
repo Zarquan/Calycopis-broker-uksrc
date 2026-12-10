@@ -28,14 +28,24 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.session.simple;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -138,6 +148,13 @@ public class SimpleExecutionSessionEntityUpdateHandlerAcceptTest
             sibling.getPhase()
             ).thenReturn(
                 IvoaSimpleExecutionSessionPhase.OFFERED
+                );
+        Mockito.when(
+            sessionFactory.refresh(
+                sibling.getUuid()
+                )
+            ).thenReturn(
+                Optional.of(sibling)
                 );
 
         AbstractExecutableEntity executable = Mockito.mock(

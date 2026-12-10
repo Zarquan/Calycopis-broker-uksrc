@@ -98,6 +98,16 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }]
  *
  */
@@ -635,6 +645,23 @@ public class OfferSetEntityFactoryImpl
         final String message
         ){
         candidate.complete = false;
+        Optional<SimpleExecutionSessionEntity> current = this.platform.getExecutionSessionEntityFactory().refresh(
+            candidate.session.getUuid()
+            );
+        if (current.isEmpty())
+            {
+            log.warn(
+                "Candidate session disappeared before rejection [{}][{}]",
+                candidate.session.getUuid(),
+                type
+                );
+            offersetContext.addInfo(
+                type,
+                message
+                );
+            return;
+            }
+        candidate.session = current.get();
         boolean rejected = false;
         if (candidate.session.getPhase() == IvoaSimpleExecutionSessionPhase.OFFERED)
             {
@@ -648,11 +675,11 @@ public class OfferSetEntityFactoryImpl
                 );
             rejected = true;
             }
-        this.platform.getExecutionSessionEntityFactory().save(
-            candidate.session
-            );
         if (rejected)
             {
+            this.platform.getExecutionSessionEntityFactory().save(
+                candidate.session
+                );
             SessionComponentReleaseScheduler.schedule(
                 this.platform,
                 candidate.session

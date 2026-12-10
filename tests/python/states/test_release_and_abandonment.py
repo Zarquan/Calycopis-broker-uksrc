@@ -28,8 +28,17 @@
 #       "value": 100,
 #       "units": "%"
 #       }
-#     }
-#   ]
+#     },
+#     {
+#     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }]
 #
 
 """
@@ -48,6 +57,7 @@ from datetime import datetime, timezone
 import pytest
 
 from calycopis_conftest import admin_request
+from calycopis_openapi_client.exceptions import BadRequestException
 from calycopis_openapi_client.models import (
     ComponentMetadata,
     DockerImageSpec,
@@ -177,6 +187,30 @@ def test_accept_rejects_and_releases_siblings(client, database):
         )
 
 
+def test_accept_refresh_sees_external_phase_change(client, database):
+    """Accept must observe a session phase changed outside the broker."""
+    response = _submit(
+        client,
+        "states-review-refresh-" + uuid.uuid4().hex[:8],
+    )
+    assert response.result == "YES"
+    offer = response.offers[0]
+    session_uuid = str(offer.meta.uuid)
+
+    database.set_session_phase(
+        session_uuid,
+        "REJECTED",
+    )
+
+    with pytest.raises(BadRequestException) as error:
+        client.set_session_phase(
+            session_uuid,
+            SimpleExecutionSessionPhase.ACCEPTED,
+        )
+    assert "Invalid phase transition" in str(error.value)
+    assert database.session_phase(session_uuid) == "REJECTED"
+
+
 def test_concurrent_accepts_only_one_succeeds(client, database):
     """Two accepts for the same offer set cannot both succeed."""
     response = _submit(
@@ -265,6 +299,26 @@ def test_storage_failure_rejects_and_releases(client, database):
                 f"Expected REJECTED, got [{phase}] for [{session_uuid}]"
             )
             _wait_for_release_requests(database, str(session_uuid))
+            component_phases = database.session_component_phases(
+                str(session_uuid)
+                )
+            assert component_phases, (
+                f"Session [{session_uuid}] should have lifecycle components"
+            )
+            live_phases = {
+                "WAITING",
+                "PREPARING",
+                "AVAILABLE",
+                "RUNNING",
+                "RELEASING",
+            }
+            assert all(
+                component_phase not in live_phases
+                for component_phase in component_phases
+            ), (
+                f"Rejected session [{session_uuid}] still has live component "
+                f"phases {component_phases}"
+            )
     finally:
         status, body = admin_request(
             "POST",

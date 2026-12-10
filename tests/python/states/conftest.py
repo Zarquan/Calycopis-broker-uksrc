@@ -129,6 +129,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }]
 #
 
@@ -188,6 +198,31 @@ class StateDatabase:
             """,
             (session_uuid,),
         )
+
+    def set_session_phase(self, session_uuid, phase):
+        """
+        Set a session phase directly in the database for a regression test.
+
+        This bypasses broker validation deliberately. The broker's next
+        transactional refresh must observe this change, rather than a cached
+        managed instance.
+        """
+        cursor = self._connection.cursor()
+        try:
+            cursor.execute(
+                """
+                UPDATE
+                    simpleexecutionsessions
+                SET
+                    phase = %s
+                WHERE
+                    uuid = %s
+                """,
+                (phase, session_uuid),
+            )
+            self._connection.commit()
+        finally:
+            cursor.close()
 
     def sessions_for_offerset(self, offerset_uuid):
         """The sessions whose parent offer set is the given identifier."""
