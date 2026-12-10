@@ -108,8 +108,17 @@
  *       "value": 5,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -132,6 +141,7 @@ import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionS
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationValidatorFactory;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.engine.entities.volume.AbstractVolumeMountValidatorFactory;
+import net.ivoa.calycopis.broker.engine.functional.booking.BookingTransactionHandler;
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeOfferFactory;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOfferFactory;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageReservationQueryHandler;
@@ -195,6 +205,12 @@ extends FactoryBase
      *
      */
     public SimpleStorageResourcePoolEntityFactory getStorageResourcePoolFactory();
+
+    /**
+     * Get the BookingTransactionHandler for this platform.
+     *
+     */
+    public BookingTransactionHandler getBookingTransactionHandler();
 
     /**
      * Get the ComputeResourceValidatorFactory for this platform.

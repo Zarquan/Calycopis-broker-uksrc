@@ -18,11 +18,27 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
+ *
  *
  */
 package net.ivoa.calycopis.broker.engine.entities.session.simple;
 
 import net.ivoa.calycopis.broker.engine.entities.component.AbstractEntityRepository;
+import java.util.Optional;
+import java.util.UUID;
+
 import net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase;
 
 /**
@@ -34,6 +50,12 @@ extends AbstractEntityRepository<SimpleExecutionSessionEntity>
     {
     
     public Iterable<SimpleExecutionSessionEntity> findByPhase(final IvoaSimpleExecutionSessionPhase phase);
+
+    /**
+     * Re-read a session from the persistence layer.
+     *
+     */
+    public Optional<SimpleExecutionSessionEntity> refresh(final UUID uuid);
     
     }
 

@@ -48,8 +48,17 @@
  *       "value": 10,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -63,9 +72,7 @@ import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
 import jakarta.persistence.Table;
 import lombok.extern.slf4j.Slf4j;
-import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResourceEntity;
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
-import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 import net.ivoa.calycopis.broker.engine.functional.platform.Platform;
 import net.ivoa.calycopis.broker.engine.functional.processing.action.ProcessingAction;
 import net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase;
@@ -248,58 +255,9 @@ implements SessionProcessingRequest
      */
     protected void scheduleReleaseComponents(final Platform platform)
         {
-        log.debug(
-            "Scheduling [RELEASE] requests for all components of session [{}][{}]",
-            this.session.getUuid(),
-            this.session.getClass().getSimpleName()
+        SessionComponentReleaseScheduler.schedule(
+            platform,
+            this.session
             );
-
-        if (this.session.getExecutable() != null)
-            {
-            log.debug(
-                "Scheduling [RELEASE] request for executable [{}][{}]",
-                this.session.getExecutable().getUuid(),
-                this.session.getExecutable().getClass().getSimpleName()
-                );
-            platform.getProcessingRequestFactory().getComponentProcessingRequestFactory().createReleaseComponentRequest(
-                this.session.getExecutable()
-                );
-            }
-
-        if (this.session.getComputeReservation() != null)
-            {
-            log.debug(
-                "Scheduling [RELEASE] request for compute resource [{}][{}]",
-                this.session.getComputeReservation().getUuid(),
-                this.session.getComputeReservation().getClass().getSimpleName()
-                );
-            platform.getProcessingRequestFactory().getComponentProcessingRequestFactory().createReleaseComponentRequest(
-                this.session.getComputeReservation()
-                );
-            }
-
-        for (AbstractDataResourceEntity dataResource : this.session.getDataResources())
-            {
-            log.debug(
-                "Scheduling [RELEASE] request for data resource [{}][{}]",
-                dataResource.getUuid(),
-                dataResource.getClass().getSimpleName()
-                );
-            platform.getProcessingRequestFactory().getComponentProcessingRequestFactory().createReleaseComponentRequest(
-                dataResource
-                );
-            }
-
-        for (AbstractStorageReservationEntity storageResource : this.session.getStorageReservations())
-            {
-            log.debug(
-                "Scheduling [RELEASE] request for storage resource [{}][{}]",
-                storageResource.getUuid(),
-                storageResource.getClass().getSimpleName()
-                );
-            platform.getProcessingRequestFactory().getComponentProcessingRequestFactory().createReleaseComponentRequest(
-                storageResource
-                );
-            }
         }
     }

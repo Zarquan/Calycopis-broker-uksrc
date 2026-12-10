@@ -119,8 +119,17 @@
 #       "value": 5,
 #       "units": "%"
 #       }
-#     }
-#   ]
+#     },
+#     {
+#     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }]
 #
 
 """
@@ -492,6 +501,95 @@ class StateDatabase:
                 ac.session = %s
             """,
             (session_uuid,),
+        )
+        return [row[0] for row in rows]
+
+    def release_request_count(self, session_uuid):
+        """
+        The number of queued component release requests for a session.
+
+        A processed release request is deleted, so this should reach zero once
+        the processing loop has consumed the requests.
+        """
+        return self._select_one(
+            """
+            SELECT
+                count(*)
+            FROM
+                processingrequests p
+            JOIN
+                releasecomponentrequests r
+            ON
+                r.uuid = p.uuid
+            JOIN
+                componentprocessingrequests c
+            ON
+                c.uuid = p.uuid
+            WHERE
+                c.component_uuid IN (
+                    SELECT uuid FROM abstractexecutables WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractcomputereservations WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractdataresources WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractstoragereservations WHERE session = %s
+                    )
+            """,
+            (session_uuid, session_uuid, session_uuid, session_uuid),
+        )
+
+    def session_component_phases(self, session_uuid):
+        """
+        The stored phases of every lifecycle component owned by a session.
+        """
+        rows = self._select_all(
+            """
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractexecutables e
+            ON
+                e.uuid = lc.uuid
+            WHERE
+                e.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractcomputereservations c
+            ON
+                c.uuid = lc.uuid
+            WHERE
+                c.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractdataresources d
+            ON
+                d.uuid = lc.uuid
+            WHERE
+                d.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractstoragereservations s
+            ON
+                s.uuid = lc.uuid
+            WHERE
+                s.session = %s
+            """,
+            (session_uuid, session_uuid, session_uuid, session_uuid),
         )
         return [row[0] for row in rows]
 

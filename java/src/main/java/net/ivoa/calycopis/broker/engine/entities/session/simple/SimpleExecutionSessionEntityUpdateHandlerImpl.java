@@ -38,8 +38,17 @@
  *       "value": 15,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -52,6 +61,7 @@ import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.session.AbstractExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.functional.factory.FactoryBaseImpl;
 import net.ivoa.calycopis.broker.engine.functional.platform.Platform;
+import net.ivoa.calycopis.broker.engine.functional.processing.session.SessionComponentReleaseScheduler;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractUpdate;
 import net.ivoa.calycopis.openapi.spring.model.IvoaEnumValueUpdate;
 import net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase;
@@ -93,6 +103,53 @@ implements SimpleExecutionSessionEntityUpdater
             log.warn("Session not found [{}]", uuid);
             return Optional.empty();
             }
+        else if (this.isAcceptedUpdate(update))
+            {
+            //
+            // Accepting one offer rejects its siblings. Serialize accepts for
+            // the same offer set so two concurrent accepts cannot both observe
+            // their session as OFFERED.
+            //
+            String lockKey;
+            if (optional.get().getOfferSetEntity() == null)
+                {
+                lockKey = "urn:calycopis:session:" + uuid;
+                }
+            else {
+                lockKey = "urn:calycopis:offerset:" + optional.get().getOfferSetEntity().getUuid();
+                }
+            log.debug(
+                "Accept transaction start [{}][{}]",
+                uuid,
+                lockKey
+                );
+            Optional<SimpleExecutionSessionEntity> accepted = this.platform.getBookingTransactionHandler().book(
+                lockKey,
+                () -> {
+                    Optional<SimpleExecutionSessionEntity> current = this.platform.getExecutionSessionEntityFactory().refresh(
+                        uuid
+                        );
+                    if (current.isEmpty())
+                        {
+                        log.warn("Session disappeared during accept [{}]", uuid);
+                        return Optional.empty();
+                        }
+                    return Optional.of(
+                        this.platform.getExecutionSessionEntityFactory().save(
+                            this.update(
+                                current.get(),
+                                update
+                                )
+                            )
+                        );
+                    }
+                );
+            log.debug(
+                "Accept transaction complete [{}]",
+                uuid
+                );
+            return accepted;
+            }
         else {
             return Optional.of(
                 this.platform.getExecutionSessionEntityFactory().save(
@@ -103,6 +160,25 @@ implements SimpleExecutionSessionEntityUpdater
                     )
                 );
             }
+        }
+
+    /**
+     * True when the update is an attempt to move a session to ACCEPTED.
+     *
+     */
+    private boolean isAcceptedUpdate(final IvoaAbstractUpdate update)
+        {
+        if (update instanceof IvoaEnumValueUpdate valueupdate)
+            {
+            String path = valueupdate.getPath();
+            if ("phase".equals(path) || "/phase".equals(path))
+                {
+                return IvoaSimpleExecutionSessionPhase.ACCEPTED.toString().equals(
+                    valueupdate.getValue()
+                    );
+                }
+            }
+        return false;
         }
 
     protected SimpleExecutionSessionEntity update(SimpleExecutionSessionEntity entity , final IvoaAbstractUpdate update)
@@ -219,6 +295,13 @@ implements SimpleExecutionSessionEntityUpdater
                             if (siblingSession.getPhase() == IvoaSimpleExecutionSessionPhase.OFFERED)
                                 {
                                 reject(
+                                    siblingSession
+                                    );
+                                this.platform.getExecutionSessionEntityFactory().save(
+                                    siblingSession
+                                    );
+                                SessionComponentReleaseScheduler.schedule(
+                                    this.platform,
                                     siblingSession
                                     );
                                 }

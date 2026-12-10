@@ -24,10 +24,10 @@ todos:
     status: completed
   - id: "stage-8"
     content: "Stage 8: the provisional compute-and-storage pipeline"
-    status: in-progress
+    status: completed
   - id: "stage-9"
     content: "Stage 9: confirmation, release and concurrency hardening"
-    status: pending
+    status: in-progress
   - id: "stage-10"
     content: "Stage 10: generic resource pool abstraction"
     status: pending
@@ -880,11 +880,20 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #241](https://github.com/uksrc/Calycopis-broker/pull/241) at `2916a7c0`;
   its plan is
   [20261207-02-several-storage-pools-each-with-its-own-policy](20261207-02-several-storage-pools-each-with-its-own-policy-f7c0767b.plan.md).
-  Stage 8, the provisional compute-and-storage pipeline, is implemented and
-  verified on branch `20261208-zrq-the-provisional-compute-and-storage-pipeline`
-  from `main` at `2916a7c0`, with its plan at
+  Stage 8, the provisional compute-and-storage pipeline, was implemented on
+  branch `20261208-zrq-the-provisional-compute-and-storage-pipeline`, commit
+  `f1549935`, and is merged on `main` as
+  [PR #245](https://github.com/uksrc/Calycopis-broker/pull/245) at `817181fe`;
+  its plan is
   [20261208-01-the-provisional-compute-and-storage-pipeline](20261208-01-the-provisional-compute-and-storage-pipeline-5a992e75.plan.md).
-  Stages 9–11 remain planned. The compute pool prerequisite is complete and
+  Stage 9, confirmation, release and concurrency hardening, is implemented and
+  verified on branch `20261209-zrq-confirmation-release-and-concurrency-hardening`
+  from `main` at `817181fe`, with its plan at
+  [20261209-01-confirmation-release-and-concurrency-hardening](20261209-01-confirmation-release-and-concurrency-hardening-88f89cce.plan.md).
+  Java: 191 tests, Docker: 228, Mock: 222, Docker storage state tests: 7,
+  release/abandonment tests: 4, storage atomicity tests: 3,
+  allocation-booking race tests: 2.
+  Stages 10–11 remain planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -993,6 +1002,35 @@ AIMetrics: [
       "value": 5,
       "units": "%"
       }
-    }
-  ]
+    },
+    {
+    "timestamp": "2026-12-09T16:35:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 10,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-09T18:35:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    }]
 ```
