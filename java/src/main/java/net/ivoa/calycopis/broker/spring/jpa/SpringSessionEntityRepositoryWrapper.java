@@ -28,8 +28,17 @@
  *       "value": 10,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  *
  */
@@ -40,6 +49,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
+
+import jakarta.persistence.EntityManager;
 
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntity;
 import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionSessionEntityRepository;
@@ -57,14 +68,17 @@ implements FactoryBase, SimpleExecutionSessionEntityRepository
     {
     
     private final SpringSessionEntityRepository inner;
+    private final EntityManager entityManager;
 
     /**
      * 
      */
     public SpringSessionEntityRepositoryWrapper(
-        final SpringSessionEntityRepository repository
+        final SpringSessionEntityRepository repository,
+        final EntityManager entityManager
         ){
         this.inner = repository;
+        this.entityManager = entityManager;
         }
 
     @Override
@@ -84,6 +98,19 @@ implements FactoryBase, SimpleExecutionSessionEntityRepository
     public Iterable<SimpleExecutionSessionEntity> findByPhase(final IvoaSimpleExecutionSessionPhase phase)
         {
         return inner.findByPhase(phase);
+        }
+
+    @Override
+    public Optional<SimpleExecutionSessionEntity> refresh(final UUID uuid)
+        {
+        Optional<SimpleExecutionSessionEntity> entity = inner.findById(uuid);
+        if (entity.isPresent())
+            {
+            entityManager.refresh(
+                entity.get()
+                );
+            }
+        return entity;
         }
     @Override
     public void flush()

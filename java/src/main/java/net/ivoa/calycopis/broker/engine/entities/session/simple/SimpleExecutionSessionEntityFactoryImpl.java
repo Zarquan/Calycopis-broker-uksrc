@@ -38,8 +38,17 @@
  *       "value": 20,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -82,6 +91,12 @@ implements SimpleExecutionSessionEntityFactory
     public Optional<SimpleExecutionSessionEntity> select(UUID uuid)
         {
         return this.repository.findById(uuid);
+        }
+
+    @Override
+    public Optional<SimpleExecutionSessionEntity> refresh(UUID uuid)
+        {
+        return this.repository.refresh(uuid);
         }
 
     @Override

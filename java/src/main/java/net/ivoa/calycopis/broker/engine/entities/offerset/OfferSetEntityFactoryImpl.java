@@ -88,6 +88,26 @@
  *       "value": 10,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }]
  *
  */
@@ -123,6 +143,7 @@ import net.ivoa.calycopis.broker.engine.functional.booking.BookingTransactionHan
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeOffer;
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeReservationQuery;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageOffer;
+import net.ivoa.calycopis.broker.engine.functional.processing.session.SessionComponentReleaseScheduler;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageResourceCriteriaBean;
 import net.ivoa.calycopis.broker.engine.functional.factory.FactoryBaseImpl;
 import net.ivoa.calycopis.broker.engine.functional.platform.Platform;
@@ -279,6 +300,10 @@ public class OfferSetEntityFactoryImpl
 
         if (offersetContext.valid())
             {
+            log.debug(
+                "Provisional compute transaction start [{}]",
+                offersetEntity.getUuid()
+                );
             List<Candidate> candidates = this.bookingTransactionHandler.book(
                 SimpleComputeReservation.KIND_DISCRIMINATOR.toString(),
                 () -> this.provisionalCompute(
@@ -287,9 +312,18 @@ public class OfferSetEntityFactoryImpl
                     offerCount
                     )
                 );
+            log.debug(
+                "Provisional compute transaction complete [{}][{}]",
+                offersetEntity.getUuid(),
+                candidates.size()
+                );
 
             if (!offersetContext.getStorageValidatorResults().isEmpty())
                 {
+                log.debug(
+                    "Provisional storage transaction start [{}]",
+                    offersetEntity.getUuid()
+                    );
                 this.bookingTransactionHandler.book(
                     SimpleStorageReservation.KIND_DISCRIMINATOR.toString(),
                     () -> this.provisionalStorage(
@@ -298,8 +332,16 @@ public class OfferSetEntityFactoryImpl
                         candidates
                         )
                     );
+                log.debug(
+                    "Provisional storage transaction complete [{}]",
+                    offersetEntity.getUuid()
+                    );
                 }
 
+            log.debug(
+                "Confirmation transaction start [{}]",
+                offersetEntity.getUuid()
+                );
             this.bookingTransactionHandler.book(
                 "urn:calycopis:offerset-confirmation",
                 () -> this.confirm(
@@ -308,6 +350,11 @@ public class OfferSetEntityFactoryImpl
                     candidates,
                     offerCount
                     )
+                );
+            log.debug(
+                "Confirmation transaction complete [{}][{}]",
+                offersetEntity.getUuid(),
+                offersetEntity.getResult()
                 );
             }
         else {
@@ -346,7 +393,7 @@ public class OfferSetEntityFactoryImpl
      */
     private static class Candidate
         {
-        private final SimpleExecutionSessionEntity session;
+        private SimpleExecutionSessionEntity session;
         private final SimpleComputeOffer computeOffer;
         private boolean complete = true;
 
@@ -381,6 +428,14 @@ public class OfferSetEntityFactoryImpl
                 offersetContext,
                 computeOffer
                 );
+            //
+            // Every provisional candidate must have an expiry request before
+            // later entity builds can fail. A storage-stage failure leaves this
+            // request in place, and the rejected session is no longer OFFERED.
+            //
+            this.platform.getProcessingRequestFactory().getSessionProcessingRequestFactory().createExpireSessionRequest(
+                session
+                );
             session.setExecutable(
                 offersetContext.getExecutableResult().build(
                     session
@@ -399,9 +454,6 @@ public class OfferSetEntityFactoryImpl
                 session,
                 computeReservation,
                 offersetContext
-                );
-            this.platform.getProcessingRequestFactory().getSessionProcessingRequestFactory().createExpireSessionRequest(
-                session
                 );
             candidates.add(
                 new Candidate(
@@ -432,6 +484,25 @@ public class OfferSetEntityFactoryImpl
                 {
                 continue;
                 }
+            //
+            // The candidate session was loaded in the compute transaction.
+            // Re-read it in this transaction and only book storage for a session
+            // that is still OFFERED. An expiry that ran between the stages must
+            // not get a storage reservation.
+            //
+            Optional<SimpleExecutionSessionEntity> current = this.platform.getExecutionSessionEntityFactory().refresh(
+                candidate.session.getUuid()
+                );
+            if (current.isEmpty() || current.get().getPhase() != IvoaSimpleExecutionSessionPhase.OFFERED)
+                {
+                candidate.complete = false;
+                log.debug(
+                    "Skipping storage for non-OFFERED candidate session [{}]",
+                    candidate.session.getUuid()
+                    );
+                continue;
+                }
+            candidate.session = current.get();
             try {
                 for (AbstractStorageReservationValidator.Result result : offersetContext.getStorageValidatorResults())
                     {
@@ -574,12 +645,46 @@ public class OfferSetEntityFactoryImpl
         final String message
         ){
         candidate.complete = false;
-        candidate.session.setPhase(
-            IvoaSimpleExecutionSessionPhase.REJECTED
+        Optional<SimpleExecutionSessionEntity> current = this.platform.getExecutionSessionEntityFactory().refresh(
+            candidate.session.getUuid()
             );
-        this.platform.getExecutionSessionEntityFactory().save(
-            candidate.session
-            );
+        if (current.isEmpty())
+            {
+            log.warn(
+                "Candidate session disappeared before rejection [{}][{}]",
+                candidate.session.getUuid(),
+                type
+                );
+            offersetContext.addInfo(
+                type,
+                message
+                );
+            return;
+            }
+        candidate.session = current.get();
+        boolean rejected = false;
+        if (candidate.session.getPhase() == IvoaSimpleExecutionSessionPhase.OFFERED)
+            {
+            log.debug(
+                "Rejecting candidate session [{}][{}]",
+                candidate.session.getUuid(),
+                type
+                );
+            candidate.session.setPhase(
+                IvoaSimpleExecutionSessionPhase.REJECTED
+                );
+            rejected = true;
+            }
+        if (rejected)
+            {
+            this.platform.getExecutionSessionEntityFactory().save(
+                candidate.session
+                );
+            SessionComponentReleaseScheduler.schedule(
+                this.platform,
+                candidate.session
+                );
+            }
         offersetContext.addInfo(
             type,
             message
@@ -599,12 +704,31 @@ public class OfferSetEntityFactoryImpl
         List<Candidate> complete = new ArrayList<Candidate>();
         for (Candidate candidate : candidates)
             {
-            if (candidate.complete && candidate.session.isLive())
+            if (!candidate.complete)
                 {
-                complete.add(
-                    candidate
-                    );
+                continue;
                 }
+            //
+            // Re-read the session in the confirmation transaction. A candidate
+            // that expired or was rejected after the compute transaction must
+            // not be selected.
+            //
+            Optional<SimpleExecutionSessionEntity> current = this.platform.getExecutionSessionEntityFactory().refresh(
+                candidate.session.getUuid()
+                );
+            if (current.isEmpty() || current.get().getPhase() != IvoaSimpleExecutionSessionPhase.OFFERED)
+                {
+                candidate.complete = false;
+                log.debug(
+                    "Skipping confirmation for non-OFFERED candidate session [{}]",
+                    candidate.session.getUuid()
+                    );
+                continue;
+                }
+            candidate.session = current.get();
+            complete.add(
+                candidate
+                );
             }
         complete.sort(
             Comparator.comparing(

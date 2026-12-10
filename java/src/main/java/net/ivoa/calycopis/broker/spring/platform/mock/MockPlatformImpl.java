@@ -218,8 +218,17 @@
  *       "value": 5,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -233,6 +242,8 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+
+import jakarta.persistence.EntityManager;
 
 import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.component.LifecycleComponentEntity;
@@ -441,7 +452,8 @@ implements MockPlatform
 // Session        
         this.simpleExecutionSessionEntityFactory = new SimpleExecutionSessionEntityFactoryImpl(
             new SpringSessionEntityRepositoryWrapper(
-                this.springSessionEntityRepository
+                this.springSessionEntityRepository,
+                this.entityManager
                 )
             );
 
@@ -583,6 +595,12 @@ implements MockPlatform
         {
         return this.storageResourcePoolFactory;
         }
+
+    @Override
+    public BookingTransactionHandler getBookingTransactionHandler()
+        {
+        return this.bookingTransactionHandler;
+        }
     
     @Autowired
     private SpringComputeReservationEntityRepository springAbstractComputeReservationEntityRepository;
@@ -664,6 +682,9 @@ implements MockPlatform
     
     @Autowired
     private SpringSessionEntityRepository springSessionEntityRepository;
+
+    @Autowired
+    private EntityManager entityManager;
     private SimpleExecutionSessionEntityFactory simpleExecutionSessionEntityFactory;
     @Override
     public SimpleExecutionSessionEntityFactory getExecutionSessionEntityFactory()

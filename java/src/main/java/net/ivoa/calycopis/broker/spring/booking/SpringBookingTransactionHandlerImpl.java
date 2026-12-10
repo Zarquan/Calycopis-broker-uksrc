@@ -28,8 +28,17 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -88,7 +97,11 @@ implements BookingTransactionHandler
         // and different resource types do not contend.
         //
         log.debug(
-            "Booking lock for resource type [{}]",
+            "Booking stage start for resource type [{}]",
+            resourceType
+            );
+        log.debug(
+            "Requesting booking lock for resource type [{}]",
             resourceType
             );
         jdbcTemplate.query(
@@ -96,7 +109,16 @@ implements BookingTransactionHandler
             ps -> ps.setString(1, resourceType),
             rs -> { }
             );
-        return booking.get();
+        log.debug(
+            "Booking lock acquired for resource type [{}]",
+            resourceType
+            );
+        T result = booking.get();
+        log.debug(
+            "Booking stage complete for resource type [{}]",
+            resourceType
+            );
+        return result;
         }
 
     }

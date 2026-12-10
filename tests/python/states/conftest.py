@@ -119,8 +119,27 @@
 #       "value": 5,
 #       "units": "%"
 #       }
-#     }
-#   ]
+#     },
+#     {
+#     "interval": "2026-12-09T18:00:00/2026-12-09T20:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     },
+#     {
+#     "interval": "2026-12-10T11:38:00/2026-12-10T13:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }]
 #
 
 """
@@ -179,6 +198,31 @@ class StateDatabase:
             """,
             (session_uuid,),
         )
+
+    def set_session_phase(self, session_uuid, phase):
+        """
+        Set a session phase directly in the database for a regression test.
+
+        This bypasses broker validation deliberately. The broker's next
+        transactional refresh must observe this change, rather than a cached
+        managed instance.
+        """
+        cursor = self._connection.cursor()
+        try:
+            cursor.execute(
+                """
+                UPDATE
+                    simpleexecutionsessions
+                SET
+                    phase = %s
+                WHERE
+                    uuid = %s
+                """,
+                (phase, session_uuid),
+            )
+            self._connection.commit()
+        finally:
+            cursor.close()
 
     def sessions_for_offerset(self, offerset_uuid):
         """The sessions whose parent offer set is the given identifier."""
@@ -492,6 +536,95 @@ class StateDatabase:
                 ac.session = %s
             """,
             (session_uuid,),
+        )
+        return [row[0] for row in rows]
+
+    def release_request_count(self, session_uuid):
+        """
+        The number of queued component release requests for a session.
+
+        A processed release request is deleted, so this should reach zero once
+        the processing loop has consumed the requests.
+        """
+        return self._select_one(
+            """
+            SELECT
+                count(*)
+            FROM
+                processingrequests p
+            JOIN
+                releasecomponentrequests r
+            ON
+                r.uuid = p.uuid
+            JOIN
+                componentprocessingrequests c
+            ON
+                c.uuid = p.uuid
+            WHERE
+                c.component_uuid IN (
+                    SELECT uuid FROM abstractexecutables WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractcomputereservations WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractdataresources WHERE session = %s
+                    UNION
+                    SELECT uuid FROM abstractstoragereservations WHERE session = %s
+                    )
+            """,
+            (session_uuid, session_uuid, session_uuid, session_uuid),
+        )
+
+    def session_component_phases(self, session_uuid):
+        """
+        The stored phases of every lifecycle component owned by a session.
+        """
+        rows = self._select_all(
+            """
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractexecutables e
+            ON
+                e.uuid = lc.uuid
+            WHERE
+                e.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractcomputereservations c
+            ON
+                c.uuid = lc.uuid
+            WHERE
+                c.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractdataresources d
+            ON
+                d.uuid = lc.uuid
+            WHERE
+                d.session = %s
+            UNION ALL
+            SELECT
+                lc.phase
+            FROM
+                lifecyclecomponents lc
+            JOIN
+                abstractstoragereservations s
+            ON
+                s.uuid = lc.uuid
+            WHERE
+                s.session = %s
+            """,
+            (session_uuid, session_uuid, session_uuid, session_uuid),
         )
         return [row[0] for row in rows]
 
