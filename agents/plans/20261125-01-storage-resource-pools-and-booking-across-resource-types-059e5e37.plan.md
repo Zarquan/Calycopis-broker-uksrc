@@ -33,7 +33,7 @@ todos:
     status: completed
   - id: "stage-11"
     content: "Stage 11: documentation, configuration examples and hardening"
-    status: in-progress
+    status: completed
   - id: "agree"
     content: "Agree the decisions and open questions"
     status: pending
@@ -902,14 +902,13 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [20261211-01-generic-resource-pool-abstraction](20261211-01-generic-resource-pool-abstraction-7176aa2f.plan.md).
   Java: 201 tests, Docker: 228, Mock: 222, Docker storage state and release
   tests: 11 passed with 1 skipped, storage/allocation race tests: 5.
-  Stage 11, documentation, configuration examples and hardening, is implemented
-  and verified on branch
-  `20261211-zrq-documentation-configuration-examples-and-hardening` from `main`
-  at `6faf338a`, with its plan at
+  Stage 11, documentation, configuration examples and hardening, was implemented
+  on branch `20261211-zrq-documentation-configuration-examples-and-hardening`,
+  commit `550ede89`, and is open as
+  [PR #248](https://github.com/uksrc/Calycopis-broker/pull/248); its plan is
   [20261211-02-documentation-configuration-examples-and-hardening](20261211-02-documentation-configuration-examples-and-hardening-d7f7037d.plan.md).
   Java: 201 tests. The repository configuration examples bootstrapped 7 storage
-  pools. Commit and pull request are being created; issue annotations follow
-  after merge.
+  pools. Issue annotations for #78, #169 and #216 follow when PR #248 merges.
   The compute pool prerequisite is complete and merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -1101,6 +1100,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-11T17:45:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T18:15:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

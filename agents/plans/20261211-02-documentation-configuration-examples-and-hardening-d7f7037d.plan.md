@@ -24,7 +24,7 @@ todos:
     status: completed
   - id: "commit"
     content: "Commit through bin/agent-commit after approval, push the fork and open the pull request"
-    status: pending
+    status: completed
 isProject: false
 ---
 # Plan: Documentation, configuration examples and hardening
@@ -45,7 +45,7 @@ commit `9f5c8e7d`, merged as
 [PR #247](https://github.com/uksrc/Calycopis-broker/pull/247) at `6faf338a`.
 Branch: `20261211-zrq-documentation-configuration-examples-and-hardening`, created
 from `main` at `6faf338a`.
-Result: implemented and verified; issue annotations and commit remain.
+Result: completed; PR #248 is open and issue annotations wait for merge.
 
 ## Target
 
@@ -345,15 +345,17 @@ approved. Push the branch to the fork and open a pull request against
 
 ## Status
 
-status: in-progress
+status: completed
 details: Implemented on 2026-12-11 on branch
   `20261211-zrq-documentation-configuration-examples-and-hardening` from `main`
-  at `6faf338a`. `docs/booking.md`, `AGENTS.md` and `config/pools.yaml` were
-  updated. Java: 201 tests passed. The repository configuration examples
-  bootstrapped 7 storage pools with the expected classes, allocations and
-  policies. Docker/Mock suites remain at the Stage 10 baseline of 228/222; no
-  runtime code changed. Commit and pull request are being created from this
-  worktree. Issue annotations remain pending until merge.
+  at `6faf338a`, commit `550ede89`. The pull request is
+  [PR #248](https://github.com/uksrc/Calycopis-broker/pull/248), which is open.
+  `docs/booking.md`, `AGENTS.md` and `config/pools.yaml` were updated. Java:
+  201 tests passed. The repository configuration examples bootstrapped 7
+  storage pools with the expected classes, allocations and policies.
+  Docker/Mock suites remain at the Stage 10 baseline of 228/222; no runtime
+  code changed. Issue annotations for #78, #169 and #216 remain pending until
+  the pull request merges.
 
 ## AIMetrics
 
@@ -381,6 +383,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-11T17:54:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T18:15:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",
