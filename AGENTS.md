@@ -408,8 +408,17 @@
         "value": 5,
         "units": "%"
         }
-      }
-    ]
+      },
+      {
+      "interval": "2026-12-11T17:30:00/2026-12-11T20:00:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 20,
+        "units": "%"
+        }
+      }]
 -->
 
 # Calycopis - Execution Broker
@@ -579,6 +588,43 @@ following endpoints:
    * A policy name already in use in the same pool is `409`, and an invalid
      policy specification is `400`.
 
+ * `GET /admin/pools/storage` (AdminStoragePoolsController)
+   * Lists the storage pools, including `default-volume` and `default-bind`,
+     with each pool's storage class, priority, enabled flag and live view.
+ * `POST /admin/pools/storage` (AdminStoragePoolsController)
+   * Creates a storage pool from `{"name": ..., "description": ..., "storageClass": ...}`,
+     returning `201` with a `Location` header and the pool.
+   * The class defaults to `VOLUME` when absent or blank; an unknown class is
+     rejected. The default pool names force their classes.
+ * `GET /admin/pools/storage/{uuid}` (AdminStoragePoolsController)
+   * Selects one pool, or `404` when the identifier matches nothing.
+ * `POST /admin/pools/storage/{uuid}` (AdminStoragePoolsController)
+   * Updates one pool from `{"priority": ..., "enabled": ...}`, returning `200`
+     with the updated pool.
+ * `GET /admin/pools/storage/{pool-uuid}/allocations` (AdminStoragePoolAllocationsController)
+   * Lists the allocations of one pool.
+ * `POST /admin/pools/storage/{pool-uuid}/allocations` (AdminStoragePoolAllocationsController)
+   * Creates an allocation from `{"size": ..., "start": ..., "end": ...}`.
+ * `GET /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
+   * Selects one allocation, or `404`.
+ * `POST /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
+   * Updates size and window, refusing with `409` when live storage in any block
+     would be left uncovered.
+ * `DELETE /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
+   * Deletes one allocation, or refuses with `409` for the same reason.
+   * Storage allocation writes run in the booking transaction under the storage
+     advisory lock.
+ * `GET /admin/pools/storage/{pool-uuid}/policies` (AdminStoragePoolPoliciesController)
+   * Lists the policies of one pool.
+ * `POST /admin/pools/storage/{pool-uuid}/policies` (AdminStoragePoolPoliciesController)
+   * Creates a policy from `{"kind": ..., "name": ..., ...}`.
+ * `GET /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
+   * Selects one policy, or `404`.
+ * `POST /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
+   * Updates one policy, returning `200`.
+ * `DELETE /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
+   * Deletes one policy and answers `204`.
+
 ### Security
 
  * The schema itself does not define securitySchemes; it is transport/auth agnostic.
@@ -623,7 +669,24 @@ following endpoints:
      256-core, 256-GiB allocation from the bootstrap; there is no separate
      global capacity setting. The query counts only live reservations made from
      the same pool, so capacity in one pool does not consume another.
-   * AbstractStorageReservation → SimpleStorageReservation.
+   * AbstractStorageResourcePool → SimpleStorageResourcePool (off-schema,
+     `uri:storage-pool`, stored in `abstractstorageresourcepools` and
+     `simplestorageresourcepools`). A pool serves exactly one storage class,
+     carries priority and enabled, exposes its live reservations, and owns the
+     storage `makeOffers` seam. `default-volume` and `default-bind` are seeded
+     whether or not the configuration names them; a pool with no allocation
+     gets a 1024-GiB fallback allocation.
+   * AbstractStorageAllocation → SimpleStorageAllocation (off-schema,
+     `uri:storage-allocation`, stored in `abstractstorageallocations` and
+     `simplestorageallocations`). An allocation is a size window that supplies
+     one pool. Capacity in a block is the sum of the allocations covering it.
+   * AbstractStoragePoolPolicy → SimpleStoragePoolPolicy (off-schema, stored in
+     `simplestoragepoolpolicies`). The kinds are `size-floor`, `size-ceiling`,
+     `owner` and `time-window`; all policies must accept for the pool to bid.
+   * AbstractStorageReservation → SimpleStorageReservation. It records its
+     pool, class, requested/offered sizes and lifecycle window. Bind capacity is
+     accounting-only; a bind-specific pool class can add host-path handling
+     later.
    * AbstractVolumeMount → SimpleVolumeMount.
    * AbstractDataResource → SimpleDataResource, S3DataResource, RucioDataResource, IvoaDataResource, SkaoDataResource.
    * AbstractExecutionSession → SimpleExecutionSession, ScheduledExecutionSession.
@@ -760,6 +823,7 @@ for persistence but has **zero** Spring Framework imports (`org.springframework.
  * `engine/entities/` — Domain interfaces and JPA entity classes.
    * `engine/entities/component/` — Base types: `Component`, `ComponentEntity`, `LifecycleComponent`, `LifecycleComponentEntity`.
    * `engine/entities/<concept>/` — Each resource type (compute, storage, data, executable, volume, cost, metric, message, identity, session, offerset).
+   * `engine/entities/pool/` — Shared internal pool, allocation and policy vocabulary (`AbstractResourcePool`, `AbstractResourcePoolEntity`, `AbstractResourceAllocation`, `AbstractResourceAllocationEntity`, `ResourceCriteria`, `ResourcePoolPolicy` and the shared policy result/messages). Concrete compute and storage families keep their own dimensions, classes and `makeOffers` seams.
    * `engine/entities/<concept>/simple/` — Schema-type tier (e.g. `SimpleComputeReservation`).
    * `engine/entities/<concept>/simple/<platform>/` — Platform-specific entity subclasses (e.g. `mock/`, `docker/`).
  * `engine/functional/` — Cross-cutting functional logic.
@@ -792,11 +856,17 @@ dependency injection, transaction management, scheduling, and web layer.
  * `spring/query/` — Query service Spring `@Component` implementations.
  * `spring/security/` — Spring Security configuration and authentication providers.
  * `spring/identity/` — Spring wiring for identity entities.
- * `spring/pools/` — Compute pool settings (`ComputePoolsSettings` and the
-   specifications bound from `pools.yaml`, including priority, enabled flag,
-   policies and allocation entries), the idempotent startup seed
-   (`ComputePoolBootstrap`) and the Spring factory wiring for pool, allocation
-   and policy entities.
+ * `spring/pools/` — Pool settings and bootstrap for both families. Compute
+   settings bind `calycopis.broker.pools.compute`; storage settings bind
+   `calycopis.broker.pools.storage`, including priority, enabled flag, class,
+   policies and allocation entries. The idempotent startup seeds
+   (`ComputePoolBootstrap`, `StoragePoolBootstrap`) create the default pools and
+   fallback allocations, and the Spring factories wire the pool, allocation and
+   policy entities.
+   Configuration keys:
+   * `calycopis.broker.pools.compute` — compute pools and their allocations and policies.
+   * `calycopis.broker.pools.storage` — storage pools, class, allocations and policies.
+   * `calycopis.broker.pools.storage[].storageClass` — `VOLUME` or `BIND`; default pool names force their class.
 
 ### Design rationale
 

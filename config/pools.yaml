@@ -78,7 +78,6 @@
 #       "value": 10,
 #       "units": "%"
 #       }
-#     }
 #     },
 #     {
 #     "interval": "2026-12-07T19:30:00/2026-12-07T20:00:00",
@@ -87,6 +86,16 @@
 #     "model": "deepseek-v4.1-flash-1017",
 #     "contribution": {
 #       "value": 10,
+#       "units": "%"
+#       }
+#     },
+#     {
+#     "interval": "2026-12-11T17:30:00/2026-12-11T20:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 20,
 #       "units": "%"
 #       }
 #     }
@@ -216,10 +225,10 @@ calycopis:
 # an unknown class is logged and skipped, so a typo cannot create a pool that
 # serves no known class.
 #
-# Offer generation and capacity do not read these pools yet. Each pool may
-# declare a list of allocations, each with a size in GiB and an optional start
-# and end. An allocation with no end is open ended; one with no start has always
-# been available. A pool that declares no allocations gets one open ended
+# The request path asks enabled pools of the storage result's class, in priority
+# order. Each pool may declare a list of allocations, each with a size in GiB
+# and an optional start and end. An allocation with no end is open ended; one
+# with no start has always been available. A pool that declares no allocations gets one open ended
 # allocation from the bootstrap fallback of 1024 GiB. There is no separate
 # global capacity setting. A pool with no policies accepts every request for
 # its class. The supported policy kinds are:
@@ -233,8 +242,8 @@ calycopis:
 # An invalid policy disables its pool rather than being skipped, so a
 # configuration mistake cannot silently widen a pool.
 #
-# The examples below are disabled by default. Enable a pool deliberately to
-# make it bid once the request path starts asking storage pools.
+# The two default pools are enabled. The other examples below are disabled by
+# default; enable one deliberately only when you want it to bid.
 #
 # A custom pool could declare its own allocations, for example:
 #
@@ -255,30 +264,45 @@ calycopis:
                 storageClass: VOLUME
                 priority: 0
                 enabled: true
+                allocations:
+                  -
+                    size: 1024
               -
                 name: default-bind
                 description: The default bind storage pool.
                 storageClass: BIND
                 priority: 0
                 enabled: true
+                allocations:
+                  -
+                    size: 1024
               -
                 name: general-volume
                 description: A general purpose volume storage pool.
                 storageClass: VOLUME
                 priority: 10
                 enabled: false
+                allocations:
+                  -
+                    size: 2048
               -
                 name: archive-bind
                 description: A bind storage pool for host-path-backed data.
                 storageClass: BIND
                 priority: 20
                 enabled: false
+                allocations:
+                  -
+                    size: 512
               -
                 name: large-volume
                 description: A volume pool for requests that need at least 8 GiB.
                 storageClass: VOLUME
                 priority: 30
                 enabled: false
+                allocations:
+                  -
+                    size: 4096
                 policies:
                   -
                     kind: size-floor
@@ -290,6 +314,9 @@ calycopis:
                 storageClass: VOLUME
                 priority: 40
                 enabled: false
+                allocations:
+                  -
+                    size: 4096
                 policies:
                   -
                     kind: size-ceiling
@@ -301,6 +328,9 @@ calycopis:
                 storageClass: VOLUME
                 priority: 50
                 enabled: false
+                allocations:
+                  -
+                    size: 1024
                 policies:
                   -
                     kind: owner

@@ -30,10 +30,10 @@ todos:
     status: completed
   - id: "stage-10"
     content: "Stage 10: generic resource pool abstraction"
-    status: in-progress
+    status: completed
   - id: "stage-11"
     content: "Stage 11: documentation, configuration examples and hardening"
-    status: pending
+    status: in-progress
   - id: "agree"
     content: "Agree the decisions and open questions"
     status: pending
@@ -894,14 +894,23 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [20261209-01-confirmation-release-and-concurrency-hardening](20261209-01-confirmation-release-and-concurrency-hardening-88f89cce.plan.md).
   The GitHub Copilot review follow-up is merged in the same PR and planned at
   [20261210-01-stage-9-review-follow-up](20261210-01-stage-9-review-follow-up-db553372.plan.md).
-  Stage 10, the generic resource pool abstraction, is implemented and verified
-  on branch `20261211-zrq-generic-resource-pool-abstraction` from `main` at
-  `37ccd6f8`, with its plan at
+  Stage 10, the generic resource pool abstraction, was implemented on branch
+  `20261211-zrq-generic-resource-pool-abstraction`, commit `9f5c8e7d`, and is
+  merged on `main` as
+  [PR #247](https://github.com/uksrc/Calycopis-broker/pull/247) at `6faf338a`;
+  its plan is
   [20261211-01-generic-resource-pool-abstraction](20261211-01-generic-resource-pool-abstraction-7176aa2f.plan.md).
   Java: 201 tests, Docker: 228, Mock: 222, Docker storage state and release
   tests: 11 passed with 1 skipped, storage/allocation race tests: 5.
-  Stage 11 remains planned. The compute pool prerequisite is complete and
-  merged on `main`. Issues:
+  Stage 11, documentation, configuration examples and hardening, is implemented
+  and verified on branch
+  `20261211-zrq-documentation-configuration-examples-and-hardening` from `main`
+  at `6faf338a`, with its plan at
+  [20261211-02-documentation-configuration-examples-and-hardening](20261211-02-documentation-configuration-examples-and-hardening-d7f7037d.plan.md).
+  Java: 201 tests. The repository configuration examples bootstrapped 7 storage
+  pools. Commit and pull request are being created; issue annotations follow
+  after merge.
+  The compute pool prerequisite is complete and merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
   [#216](https://github.com/uksrc/Calycopis-broker/issues/216).
@@ -1072,6 +1081,26 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-11T15:00:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T17:30:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T17:45:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",
