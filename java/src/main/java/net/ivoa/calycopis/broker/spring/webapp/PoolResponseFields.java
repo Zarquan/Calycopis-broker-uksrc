@@ -14,15 +14,15 @@
  *     GNU General Public License for more details.
  *
  *     You should have received a copy of the GNU General Public License
- *     along with this software. If not, see <http://www.gnu.org/licenses/>.
+ *     along with this software.  If not, see <http://www.gnu.org/licenses/>.
  *   </meta:licence>
  * </meta:header>
  *
  * AIMetrics: [
  *     {
- *     "interval": "2026-11-18T13:45:00/2026-11-18T17:00:00",
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
  *     "name": "@deepseek-ai/dsh",
- *     "version": "0.2.0-rc.2",
+ *     "version": "0.2.2-rc.5",
  *     "model": "deepseek-v4.1-flash-1017",
  *     "contribution": {
  *       "value": 100,
@@ -33,14 +33,27 @@
  *
  */
 
-package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
+package net.ivoa.calycopis.broker.spring.webapp;
+
+import java.time.Instant;
+import java.util.UUID;
 
 /**
- * The decision a pool policy returns.
+ * Common response fields of a compute or storage pool.
  *
  */
-public enum PoolPolicyResultEnum
+public interface PoolResponseFields
     {
-    ACCEPTED,
-    DECLINED
+
+    UUID uuid();
+
+    String name();
+
+    String description();
+
+    int priority();
+
+    boolean enabled();
+
+    Instant created();
     }

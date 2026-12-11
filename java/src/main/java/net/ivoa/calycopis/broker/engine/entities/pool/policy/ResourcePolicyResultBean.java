@@ -14,15 +14,15 @@
  *     GNU General Public License for more details.
  *
  *     You should have received a copy of the GNU General Public License
- *     along with this software. If not, see <http://www.gnu.org/licenses/>.
+ *     along with this software.  If not, see <http://www.gnu.org/licenses/>.
  *   </meta:licence>
  * </meta:header>
  *
  * AIMetrics: [
  *     {
- *     "interval": "2026-11-18T13:45:00/2026-11-18T17:00:00",
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
  *     "name": "@deepseek-ai/dsh",
- *     "version": "0.2.0-rc.2",
+ *     "version": "0.2.2-rc.5",
  *     "model": "deepseek-v4.1-flash-1017",
  *     "contribution": {
  *       "value": 100,
@@ -33,7 +33,7 @@
  *
  */
 
-package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
+package net.ivoa.calycopis.broker.engine.entities.pool.policy;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,21 +42,18 @@ import java.util.List;
 import net.ivoa.calycopis.broker.engine.entities.message.Message;
 
 /**
- * Immutable pool policy result.
+ * Immutable resource policy result.
  *
  */
-public class PoolPolicyResultBean
-implements PoolPolicyResult
+public class ResourcePolicyResultBean
+implements ResourcePolicyResult
     {
-    private final PoolPolicyResultEnum result;
+
+    private final ResourcePolicyResultEnum result;
     private final List<Message> reasons;
 
-    /**
-     * Public constructor.
-     *
-     */
-    public PoolPolicyResultBean(
-        final PoolPolicyResultEnum result,
+    public ResourcePolicyResultBean(
+        final ResourcePolicyResultEnum result,
         final List<Message> reasons
         ){
         this.result = result;
@@ -71,32 +68,24 @@ implements PoolPolicyResult
             }
         }
 
-    /**
-     * An acceptance with no reasons.
-     *
-     */
-    public static PoolPolicyResultBean accepted()
+    public static ResourcePolicyResultBean accepted()
         {
-        return new PoolPolicyResultBean(
-            PoolPolicyResultEnum.ACCEPTED,
+        return new ResourcePolicyResultBean(
+            ResourcePolicyResultEnum.ACCEPTED,
             Collections.emptyList()
             );
         }
 
-    /**
-     * A decline with its reasons.
-     *
-     */
-    public static PoolPolicyResultBean declined(final List<Message> reasons)
+    public static ResourcePolicyResultBean declined(final List<Message> reasons)
         {
-        return new PoolPolicyResultBean(
-            PoolPolicyResultEnum.DECLINED,
+        return new ResourcePolicyResultBean(
+            ResourcePolicyResultEnum.DECLINED,
             reasons
             );
         }
 
     @Override
-    public PoolPolicyResultEnum getResult()
+    public ResourcePolicyResultEnum getResult()
         {
         return this.result;
         }

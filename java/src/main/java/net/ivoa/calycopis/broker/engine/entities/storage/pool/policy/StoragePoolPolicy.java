@@ -28,14 +28,24 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.storage.pool.policy;
 
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePoolPolicy;
 import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.SimpleStorageResourceCriteria;
 
 /**
@@ -46,6 +56,7 @@ import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.Simple
  *
  */
 public interface StoragePoolPolicy
+extends ResourcePoolPolicy<SimpleStorageResourceCriteria>
     {
     /**
      * The policy name used in diagnostics.
@@ -57,7 +68,7 @@ public interface StoragePoolPolicy
      * Decide whether the request is this pool's business.
      *
      */
-    public PoolPolicyResult accepts(
+    public ResourcePolicyResult accepts(
         final SimpleStorageResourceCriteria criteria
         );
     }

@@ -28,8 +28,17 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -44,8 +53,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.threeten.extra.Interval;
 
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResult;
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResultEnum;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultEnum;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
 import net.ivoa.calycopis.broker.engine.entities.message.Message;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
@@ -137,7 +146,7 @@ public class SimpleStoragePoolPolicyTest
             }
         }
 
-    private static List<Message> reasonsOf(final PoolPolicyResult result)
+    private static List<Message> reasonsOf(final ResourcePolicyResult result)
         {
         List<Message> reasons = new ArrayList<Message>();
         for (Message message : result.getReasons())
@@ -157,16 +166,16 @@ public class SimpleStoragePoolPolicyTest
             8L
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria("alice", 8L, 12L, STORAGE_INTERVAL)
                 ).getResult()
             );
-        PoolPolicyResult declined = policy.accepts(
+        ResourcePolicyResult declined = policy.accepts(
             new TestCriteria("alice", 7L, 7L, STORAGE_INTERVAL)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             declined.getResult()
             );
         Assertions.assertEquals(
@@ -187,16 +196,16 @@ public class SimpleStoragePoolPolicyTest
             4L
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria("alice", 1L, 4L, STORAGE_INTERVAL)
                 ).getResult()
             );
-        PoolPolicyResult declined = policy.accepts(
+        ResourcePolicyResult declined = policy.accepts(
             new TestCriteria("alice", 5L, 5L, STORAGE_INTERVAL)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             declined.getResult()
             );
         Assertions.assertEquals(
@@ -213,16 +222,16 @@ public class SimpleStoragePoolPolicyTest
             "alice"
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria("alice", 1L, 1L, STORAGE_INTERVAL)
                 ).getResult()
             );
-        PoolPolicyResult declined = policy.accepts(
+        ResourcePolicyResult declined = policy.accepts(
             new TestCriteria("bob", 1L, 1L, STORAGE_INTERVAL)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             declined.getResult()
             );
         Assertions.assertEquals(
@@ -240,12 +249,12 @@ public class SimpleStoragePoolPolicyTest
             17
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria("alice", 1L, 1L, STORAGE_INTERVAL)
                 ).getResult()
             );
-        PoolPolicyResult early = policy.accepts(
+        ResourcePolicyResult early = policy.accepts(
             new TestCriteria(
                 "alice",
                 1L,
@@ -257,7 +266,7 @@ public class SimpleStoragePoolPolicyTest
                 )
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             early.getResult()
             );
         Assertions.assertEquals(
@@ -270,15 +279,15 @@ public class SimpleStoragePoolPolicyTest
     public void testNullCriteriaIsDeclined()
         {
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             new SizeFloorPolicy("floor", 1L).accepts(null).getResult()
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             new OwnerPolicy("owner", "alice").accepts(null).getResult()
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             new TimeWindowPolicy("window", 9, 17).accepts(null).getResult()
             );
         }

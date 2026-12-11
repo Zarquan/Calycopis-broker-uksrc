@@ -48,19 +48,26 @@
  *       "value": 20,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.compute.pool;
 
 import java.net.URI;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Inheritance;
@@ -70,9 +77,9 @@ import jakarta.persistence.Table;
 
 import lombok.extern.slf4j.Slf4j;
 
-import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
 import net.ivoa.calycopis.broker.engine.entities.compute.AbstractComputeReservation;
 import net.ivoa.calycopis.broker.engine.entities.compute.AbstractComputeReservationEntity;
+import net.ivoa.calycopis.broker.engine.entities.pool.AbstractResourcePoolEntity;
 
 /**
  * The abstract tier of the compute pool entity family.
@@ -95,7 +102,7 @@ import net.ivoa.calycopis.broker.engine.entities.compute.AbstractComputeReservat
     strategy = InheritanceType.JOINED
     )
 public abstract class AbstractComputeResourcePoolEntity
-extends ComponentEntity
+extends AbstractResourcePoolEntity
 implements AbstractComputeResourcePool
     {
     /**
@@ -136,45 +143,9 @@ implements AbstractComputeResourcePool
         super(
             name,
             description,
-            Instant.now(),
-            null
+            priority,
+            enabled
             );
-        this.priority = priority;
-        this.enabled = enabled;
-        }
-
-    @Column(
-        name = "priority",
-        nullable = false
-        )
-    private int priority = 0;
-
-    @Override
-    public int getPriority()
-        {
-        return this.priority;
-        }
-
-    public void setPriority(final int priority)
-        {
-        this.priority = priority;
-        }
-
-    @Column(
-        name = "enabled",
-        nullable = false
-        )
-    private boolean enabled = true;
-
-    @Override
-    public boolean isEnabled()
-        {
-        return this.enabled;
-        }
-
-    public void setEnabled(final boolean enabled)
-        {
-        this.enabled = enabled;
         }
 
     @OneToMany(

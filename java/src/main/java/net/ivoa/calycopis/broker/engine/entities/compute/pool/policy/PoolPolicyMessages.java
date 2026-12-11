@@ -28,18 +28,24 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
 
-import java.util.List;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultBean;
 
-import net.ivoa.calycopis.broker.engine.entities.message.Message;
-import net.ivoa.calycopis.broker.engine.entities.message.MessageBean;
-import net.ivoa.calycopis.openapi.spring.model.IvoaMessageItem.LevelEnum;
 
 /**
  * Helpers for the reasons a policy gives when it declines.
@@ -59,17 +65,13 @@ final class PoolPolicyMessages
      * Build a decline result with one INFO reason.
      *
      */
-    static PoolPolicyResultBean decline(
+    static ResourcePolicyResultBean decline(
         final String type,
         final String template
         ){
-        Message reason = new MessageBean(
-            LevelEnum.INFO,
+        return net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePoolPolicyMessages.decline(
             type,
             template
-            );
-        return PoolPolicyResultBean.declined(
-            List.of(reason)
             );
         }
     }

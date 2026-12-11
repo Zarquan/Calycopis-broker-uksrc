@@ -27,10 +27,10 @@ todos:
     status: completed
   - id: "stage-9"
     content: "Stage 9: confirmation, release and concurrency hardening"
-    status: in-progress
+    status: completed
   - id: "stage-10"
     content: "Stage 10: generic resource pool abstraction"
-    status: pending
+    status: in-progress
   - id: "stage-11"
     content: "Stage 11: documentation, configuration examples and hardening"
     status: pending
@@ -886,17 +886,21 @@ details: High-level plan written on 2026-11-25 and updated on 2026-11-26 to add
   [PR #245](https://github.com/uksrc/Calycopis-broker/pull/245) at `817181fe`;
   its plan is
   [20261208-01-the-provisional-compute-and-storage-pipeline](20261208-01-the-provisional-compute-and-storage-pipeline-5a992e75.plan.md).
-  Stage 9, confirmation, release and concurrency hardening, is implemented and
-  verified on branch `20261209-zrq-confirmation-release-and-concurrency-hardening`
-  from `main` at `817181fe`, with its plan at
+  Stage 9, confirmation, release and concurrency hardening, was implemented on
+  branch `20261209-zrq-confirmation-release-and-concurrency-hardening`, commits
+  `8618a3f5` and `bdc296b0`, and is merged on `main` as
+  [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246) at `37ccd6f8`;
+  its plan is
   [20261209-01-confirmation-release-and-concurrency-hardening](20261209-01-confirmation-release-and-concurrency-hardening-88f89cce.plan.md).
-  Java: 191 tests, Docker: 228, Mock: 222, Docker storage state tests: 7,
-  release/abandonment tests: 4, storage atomicity tests: 3,
-  allocation-booking race tests: 2. Commit `8618a3f5` is on
-  [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246), which is open.
-  The GitHub Copilot review follow-up is implemented and verified at
+  The GitHub Copilot review follow-up is merged in the same PR and planned at
   [20261210-01-stage-9-review-follow-up](20261210-01-stage-9-review-follow-up-db553372.plan.md).
-  Stages 10–11 remain planned. The compute pool prerequisite is complete and
+  Stage 10, the generic resource pool abstraction, is implemented and verified
+  on branch `20261211-zrq-generic-resource-pool-abstraction` from `main` at
+  `37ccd6f8`, with its plan at
+  [20261211-01-generic-resource-pool-abstraction](20261211-01-generic-resource-pool-abstraction-7176aa2f.plan.md).
+  Java: 201 tests, Docker: 228, Mock: 222, Docker storage state and release
+  tests: 11 passed with 1 skipped, storage/allocation race tests: 5.
+  Stage 11 remains planned. The compute pool prerequisite is complete and
   merged on `main`. Issues:
   [#169](https://github.com/uksrc/Calycopis-broker/issues/169),
   [#78](https://github.com/uksrc/Calycopis-broker/issues/78) and
@@ -1048,6 +1052,26 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-10T12:08:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T13:00:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T15:00:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",
