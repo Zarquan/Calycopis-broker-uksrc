@@ -28,12 +28,24 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
+
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultEnum;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -146,7 +158,7 @@ public class SimpleComputePoolPolicyTest
         return context;
         }
 
-    private static List<Message> reasonsOf(final PoolPolicyResult result)
+    private static List<Message> reasonsOf(final ResourcePolicyResult result)
         {
         List<Message> reasons = new ArrayList<Message>();
         for (Message message : result.getReasons())
@@ -168,11 +180,11 @@ public class SimpleComputePoolPolicyTest
             64L
             );
 
-        PoolPolicyResult accepted = policy.accepts(
+        ResourcePolicyResult accepted = policy.accepts(
             new TestCriteria(null, 64L, null)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             accepted.getResult(),
             "The floor is inclusive"
             );
@@ -181,11 +193,11 @@ public class SimpleComputePoolPolicyTest
             "An acceptance carries no reasons"
             );
 
-        PoolPolicyResult declined = policy.accepts(
+        ResourcePolicyResult declined = policy.accepts(
             new TestCriteria(null, 63L, null)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             declined.getResult(),
             "Memory below the floor must decline"
             );
@@ -214,14 +226,14 @@ public class SimpleComputePoolPolicyTest
             );
 
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria(null, 64L, null)
                 ).getResult(),
             "The ceiling is inclusive"
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             policy.accepts(
                 new TestCriteria(null, 65L, null)
                 ).getResult(),
@@ -243,7 +255,7 @@ public class SimpleComputePoolPolicyTest
 
         OfferSetRequestParserContext alice = contextOf("alice", null);
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria(alice, 1L, null)
                 ).getResult(),
@@ -251,11 +263,11 @@ public class SimpleComputePoolPolicyTest
             );
 
         OfferSetRequestParserContext bob = contextOf("bob", null);
-        PoolPolicyResult declined = policy.accepts(
+        ResourcePolicyResult declined = policy.accepts(
             new TestCriteria(bob, 1L, null)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             declined.getResult(),
             "Another owner must be declined"
             );
@@ -283,7 +295,7 @@ public class SimpleComputePoolPolicyTest
             Duration.ofHours(1)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.ACCEPTED,
+            ResourcePolicyResultEnum.ACCEPTED,
             policy.accepts(
                 new TestCriteria(contextOf("alice", atStart), 1L, atStart)
                 ).getResult(),
@@ -295,7 +307,7 @@ public class SimpleComputePoolPolicyTest
             Duration.ofHours(1)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             policy.accepts(
                 new TestCriteria(contextOf("alice", atEnd), 1L, atEnd)
                 ).getResult(),
@@ -307,7 +319,7 @@ public class SimpleComputePoolPolicyTest
             Duration.ofHours(1)
             );
         Assertions.assertEquals(
-            PoolPolicyResultEnum.DECLINED,
+            ResourcePolicyResultEnum.DECLINED,
             policy.accepts(
                 new TestCriteria(contextOf("alice", before), 1L, before)
                 ).getResult(),

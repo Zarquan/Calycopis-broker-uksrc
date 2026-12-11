@@ -28,8 +28,17 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -49,7 +58,7 @@ import jakarta.persistence.Table;
 
 import lombok.extern.slf4j.Slf4j;
 
-import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
+import net.ivoa.calycopis.broker.engine.entities.pool.allocation.AbstractResourceAllocationEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageResourcePoolEntity;
 
 /**
@@ -77,7 +86,7 @@ import net.ivoa.calycopis.broker.engine.entities.storage.pool.AbstractStorageRes
     strategy = InheritanceType.JOINED
     )
 public abstract class AbstractStorageAllocationEntity
-extends ComponentEntity
+extends AbstractResourceAllocationEntity
 implements AbstractStorageAllocation
     {
 
@@ -101,10 +110,8 @@ implements AbstractStorageAllocation
         final Instant end
         ){
         super(
-            null,
-            null,
-            Instant.now(),
-            null
+            start,
+            end
             );
         this.pool = pool;
         this.setValues(
@@ -129,40 +136,6 @@ implements AbstractStorageAllocation
     public AbstractStorageResourcePoolEntity getPool()
         {
         return this.pool;
-        }
-
-    @Column(
-        name = "startseconds",
-        nullable = false
-        )
-    private long startseconds;
-
-    @Override
-    public Instant getStart()
-        {
-        return Instant.ofEpochSecond(
-            this.startseconds
-            );
-        }
-
-    @Column(
-        name = "endseconds",
-        nullable = true
-        )
-    private Long endseconds;
-
-    @Override
-    public Instant getEnd()
-        {
-        if (this.endseconds == null)
-            {
-            return null;
-            }
-        else {
-            return Instant.ofEpochSecond(
-                this.endseconds.longValue()
-                );
-            }
         }
 
     @Column(
@@ -205,35 +178,17 @@ implements AbstractStorageAllocation
         final Instant start,
         final Instant end
         ){
-        if (start == null)
-            {
-            throw new IllegalArgumentException(
-                "A storage allocation needs a start instant."
-                );
-            }
         if (size <= 0L)
             {
             throw new IllegalArgumentException(
                 "A storage allocation needs a positive size, not [" + size + "]."
                 );
             }
-        if (end != null && !end.isAfter(start))
-            {
-            throw new IllegalArgumentException(
-                "A storage allocation must end after it starts."
-                );
-            }
         this.size = size;
-        this.startseconds = start.getEpochSecond();
-        if (end == null)
-            {
-            this.endseconds = null;
-            }
-        else {
-            this.endseconds = Long.valueOf(
-                end.getEpochSecond()
-                );
-            }
+        this.setWindow(
+            start,
+            end
+            );
         }
 
     @Override

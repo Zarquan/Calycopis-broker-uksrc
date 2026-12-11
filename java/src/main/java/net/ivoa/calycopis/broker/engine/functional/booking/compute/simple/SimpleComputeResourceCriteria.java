@@ -28,8 +28,17 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -41,6 +50,7 @@ import org.threeten.extra.Interval;
 
 import net.ivoa.calycopis.broker.engine.entities.compute.AbstractComputeReservationValidator;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourceCriteria;
 
 /**
  * The selection criteria for a compute pool booking.
@@ -53,6 +63,7 @@ import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserC
  *
  */
 public interface SimpleComputeResourceCriteria
+extends ResourceCriteria
     {
 
     /**
@@ -60,6 +71,12 @@ public interface SimpleComputeResourceCriteria
      *
      */
     public OfferSetRequestParserContext getRequest();
+
+    @Override
+    default OfferSetRequestParserContext getRequestContext()
+        {
+        return this.getRequest();
+        }
 
     /**
      * Get the compute resource being bid for.

@@ -14,15 +14,15 @@
  *     GNU General Public License for more details.
  *
  *     You should have received a copy of the GNU General Public License
- *     along with this software. If not, see <http://www.gnu.org/licenses/>.
+ *     along with this software.  If not, see <http://www.gnu.org/licenses/>.
  *   </meta:licence>
  * </meta:header>
  *
  * AIMetrics: [
  *     {
- *     "interval": "2026-11-18T13:45:00/2026-11-18T17:00:00",
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
  *     "name": "@deepseek-ai/dsh",
- *     "version": "0.2.0-rc.2",
+ *     "version": "0.2.2-rc.5",
  *     "model": "deepseek-v4.1-flash-1017",
  *     "contribution": {
  *       "value": 100,
@@ -33,30 +33,28 @@
  *
  */
 
-package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
+package net.ivoa.calycopis.broker.engine.entities.pool.allocation;
 
-import java.util.List;
+import java.time.Instant;
 
-import net.ivoa.calycopis.broker.engine.entities.message.Message;
+import net.ivoa.calycopis.broker.engine.entities.component.Component;
 
 /**
- * The result of asking one pool policy whether it accepts a request.
+ * Capacity added to a resource pool over a window of time.
  *
- * A decline carries its reasons so the pool can put them into the offer-set
- * response without reconstructing them from a template.
+ * The pool relation is typed concretely by each family; this interface exposes
+ * it as a Component so the common window can be shared without a generic JPA
+ * relation.
  *
  */
-public interface PoolPolicyResult
+public interface AbstractResourceAllocation
+extends Component
     {
-    /**
-     * The decision.
-     *
-     */
-    public PoolPolicyResultEnum getResult();
 
-    /**
-     * The messages that explain the decision.
-     *
-     */
-    public List<Message> getReasons();
+    public Component getPool();
+
+    public Instant getStart();
+
+    public Instant getEnd();
+
     }

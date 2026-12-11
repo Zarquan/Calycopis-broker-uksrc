@@ -28,12 +28,24 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.compute.pool.policy;
+
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultBean;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -76,7 +88,7 @@ implements PoolPolicy
         }
 
     @Override
-    public PoolPolicyResult accepts(final SimpleComputeResourceCriteria criteria)
+    public ResourcePolicyResult accepts(final SimpleComputeResourceCriteria criteria)
         {
         if (criteria == null)
             {
@@ -103,6 +115,6 @@ implements PoolPolicy
                     + this.startHour + ", " + this.endHour + ") window."
                 );
             }
-        return PoolPolicyResultBean.accepted();
+        return ResourcePolicyResultBean.accepted();
         }
     }

@@ -28,8 +28,17 @@
  *       "value": 100,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -37,8 +46,8 @@ package net.ivoa.calycopis.broker.engine.entities.compute.allocation;
 
 import java.time.Instant;
 
-import net.ivoa.calycopis.broker.engine.entities.component.Component;
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.AbstractComputeResourcePoolEntity;
+import net.ivoa.calycopis.broker.engine.entities.pool.allocation.AbstractResourceAllocation;
 
 /**
  * Capacity added to one compute pool over a window of time.
@@ -53,7 +62,7 @@ import net.ivoa.calycopis.broker.engine.entities.compute.pool.AbstractComputeRes
  *
  */
 public interface AbstractComputeAllocation
-extends Component
+extends AbstractResourceAllocation
     {
 
     /**

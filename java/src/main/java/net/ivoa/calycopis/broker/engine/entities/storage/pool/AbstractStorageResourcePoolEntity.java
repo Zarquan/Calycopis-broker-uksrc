@@ -58,15 +58,23 @@
  *       "value": 10,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
 package net.ivoa.calycopis.broker.engine.entities.storage.pool;
 
 import java.net.URI;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -85,9 +93,9 @@ import jakarta.persistence.Table;
 
 import lombok.extern.slf4j.Slf4j;
 
-import net.ivoa.calycopis.broker.engine.entities.component.ComponentEntity;
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResult;
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResultEnum;
+import net.ivoa.calycopis.broker.engine.entities.pool.AbstractResourcePoolEntity;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultEnum;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservation;
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
@@ -120,7 +128,7 @@ import net.ivoa.calycopis.broker.engine.functional.booking.storage.simple.Simple
     strategy = InheritanceType.JOINED
     )
 public abstract class AbstractStorageResourcePoolEntity
-extends ComponentEntity
+extends AbstractResourcePoolEntity
 implements AbstractStorageResourcePool
     {
     /**
@@ -164,11 +172,9 @@ implements AbstractStorageResourcePool
         super(
             name,
             description,
-            Instant.now(),
-            null
+            priority,
+            enabled
             );
-        this.priority = priority;
-        this.enabled = enabled;
         if (storageClass == null)
             {
             this.storageClass = StorageClass.DEFAULT;
@@ -176,40 +182,6 @@ implements AbstractStorageResourcePool
         else {
             this.storageClass = storageClass;
             }
-        }
-
-    @Column(
-        name = "priority",
-        nullable = false
-        )
-    private int priority = 0;
-
-    @Override
-    public int getPriority()
-        {
-        return this.priority;
-        }
-
-    public void setPriority(final int priority)
-        {
-        this.priority = priority;
-        }
-
-    @Column(
-        name = "enabled",
-        nullable = false
-        )
-    private boolean enabled = true;
-
-    @Override
-    public boolean isEnabled()
-        {
-        return this.enabled;
-        }
-
-    public void setEnabled(final boolean enabled)
-        {
-        this.enabled = enabled;
         }
 
     @Enumerated(
@@ -310,10 +282,10 @@ implements AbstractStorageResourcePool
         for (SimpleStoragePoolPolicyEntity policyEntity : this.policies)
             {
             StoragePoolPolicy policy = policyEntity.makePolicy();
-            PoolPolicyResult result = policy.accepts(
+            ResourcePolicyResult result = policy.accepts(
                 criteria
                 );
-            if (result.getResult() == PoolPolicyResultEnum.DECLINED)
+            if (result.getResult() == ResourcePolicyResultEnum.DECLINED)
                 {
                 OfferSetRequestParserContext request = criteria.getRequestContext();
                 if (request != null)

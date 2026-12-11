@@ -531,18 +531,17 @@ approved. Push the branch to the fork and open a pull request against
 
 ## Status
 
-status: in-progress
-details: Implementation is complete and verified on 2026-12-09 on branch
-  `20261209-zrq-confirmation-release-and-concurrency-hardening` from `main` at
-  `817181fe`. Stage 8 was implemented as `f1549935` and merged as
-  [PR #245](https://github.com/uksrc/Calycopis-broker/pull/245) at `817181fe`.
-  Java: 191 tests passed. Docker: 228 passed. Mock: 222 passed. Docker storage
-  state tests: 7 passed. New release/abandonment tests: 4 passed across the
-  normal and short-expiry profiles. Storage atomicity tests: 3 passed.
-  Allocation-booking race tests: 2 passed. Compute atomicity race tests: 2
-  passed. Mock storage pool state test: 1 passed. Storage policy admin tests:
-  21 passed. Commit `8618a3f5` is on PR #246, which is open. The GitHub
-  Copilot review follow-up is implemented and verified at
+status: completed
+details: Implemented on 2026-12-09 on branch
+  `20261209-zrq-confirmation-release-and-concurrency-hardening`, commits
+  `8618a3f5` and `bdc296b0`, and merged on `main` as
+  [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246) at `37ccd6f8`.
+  Java: 195 tests passed. Docker: 228 passed. Mock: 222 passed. Docker storage
+  state tests: 7 passed. Release/abandonment tests: 5 passed across profiles.
+  Storage atomicity tests: 3 passed. Allocation-booking race tests: 2 passed.
+  Compute atomicity race tests: 2 passed. Mock storage pool state test: 1
+  passed. Storage policy admin tests: 21 passed. The GitHub Copilot review
+  follow-up is merged in the same PR and planned at
   [20261210-01-stage-9-review-follow-up](20261210-01-stage-9-review-follow-up-db553372.plan.md).
 
 ## AIMetrics
@@ -601,6 +600,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-10T12:08:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T13:00:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

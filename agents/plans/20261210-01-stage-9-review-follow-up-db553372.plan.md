@@ -358,14 +358,15 @@ approved. This follow-up should be added to the existing PR #246 branch.
 
 ## Status
 
-status: in-progress
-details: Implemented and verified on 2026-12-10 on branch
-  `20261209-zrq-confirmation-release-and-concurrency-hardening` for PR #246.
+status: completed
+details: Implemented on 2026-12-10 on branch
+  `20261209-zrq-confirmation-release-and-concurrency-hardening`, commit
+  `bdc296b0`, and merged with Stage 9 on `main` as
+  [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246) at `37ccd6f8`.
   Java: 195 tests passed. Docker: 228 passed. Mock: 222 passed. Docker storage
-  state tests: 7 passed. Release/abandonment tests: 5 passed across the normal
-  and short-expiry profiles. Storage atomicity tests: 3 passed. Allocation
-  race tests: 2 passed. Mock storage pool state test: 1 passed. Commit and PR
-  update are being created from this worktree.
+  state tests: 7 passed. Release/abandonment tests: 5 passed across profiles.
+  Storage atomicity tests: 3 passed. Allocation race tests: 2 passed. Mock
+  storage pool state test: 1 passed.
 
 ## AIMetrics
 
@@ -393,6 +394,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-10T12:08:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T13:00:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",

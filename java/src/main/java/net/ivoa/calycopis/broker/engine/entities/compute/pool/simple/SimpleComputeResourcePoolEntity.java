@@ -58,8 +58,17 @@
  *       "value": 2,
  *       "units": "%"
  *       }
- *     }
- *   ]
+ *     },
+ *     {
+ *     "interval": "2026-12-11T13:00:00/2026-12-11T18:00:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
+ *     }]
  *
  */
 
@@ -82,8 +91,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.AbstractComputeResourcePoolEntity;
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicy;
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResult;
-import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.PoolPolicyResultEnum;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResult;
+import net.ivoa.calycopis.broker.engine.entities.pool.policy.ResourcePolicyResultEnum;
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.policy.SimpleComputePoolPolicyEntity;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
 import net.ivoa.calycopis.broker.engine.functional.booking.compute.simple.SimpleComputeOffer;
@@ -200,10 +209,10 @@ implements SimpleComputeResourcePool
         for (SimpleComputePoolPolicyEntity policyEntity : this.policies)
             {
             PoolPolicy policy = policyEntity.makePolicy();
-            PoolPolicyResult result = policy.accepts(
+            ResourcePolicyResult result = policy.accepts(
                 criteria
                 );
-            if (result.getResult() == PoolPolicyResultEnum.DECLINED)
+            if (result.getResult() == ResourcePolicyResultEnum.DECLINED)
                 {
                 OfferSetRequestParserContext request = criteria.getRequest();
                 if (request != null)
