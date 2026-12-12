@@ -88,15 +88,25 @@
         "value": 5,
         "units": "%"
         }
-      }
-    ]
+      },
+      {
+      "interval": "2026-12-11T17:30:00/2026-12-11T20:00:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 20,
+        "units": "%"
+        }
+      }]
 -->
 
 # The booking contract
 
-What the broker promises about offer start times and availability windows, and
-what a client should not assume. This is the broker's behaviour; the OpenAPI
-schema defines the shape of the request and response.
+What the broker promises about offer start times, availability windows and
+resource reservations for compute and storage, and what a client should not
+assume. This is the broker's behaviour; the OpenAPI schema defines the shape of
+the request and response.
 
 ## An offer is a reservation
 
@@ -136,6 +146,126 @@ the response is `NO` with an INFO message of type
 `urn:no-enabled-compute-pools`.
 
 
+## Storage reservations
+
+A storage offer is a reservation too. It holds capacity in one storage pool,
+for one storage class, over one interval. The interval is the whole storage
+window: preparation, the available window and the release tail. It is derived
+from the compute candidate and the data resources, not searched as a free
+interval.
+
+A storage reservation records:
+
+* the pool it was booked from;
+* the storage class it serves;
+* the requested size range;
+* the offered size range;
+* the lifecycle schedule of its preparation, availability and release.
+
+The response still presents storage as a storage resource. The pool, class,
+sizes and schedule are additions to the existing storage entity, not a new
+response shape.
+
+## Storage classes and default pools
+
+There are two storage classes:
+
+| Class | Used for | Behaviour |
+|---|---|---|
+| `VOLUME` | explicit storage and auto-created storage for `http(s)` data. | Broker-managed storage. |
+| `BIND` | auto-created storage for `file://` data. | Host-path-backed storage. Capacity is accounting-only. |
+
+A storage pool serves exactly one class. The request path selects the class
+from each storage result and asks enabled pools of that class only.
+
+The broker seeds two default storage pools:
+
+* `default-volume`, class `VOLUME`;
+* `default-bind`, class `BIND`.
+
+They exist whether or not `config/pools.yaml` names them. A declaration for a
+default pool can set its description, priority and enabled flag, but its class
+is forced by its name. A non-default pool with no class defaults to `VOLUME`;
+an unknown class is rejected by the bootstrap.
+
+Storage pools are asked in ascending priority, then name, then UUID. A pool
+with no policies accepts every request for its class. The storage policy kinds
+are `size-floor`, `size-ceiling`, `owner` and `time-window`, with the same
+accept-all-policies rule as compute pools.
+
+## Storage allocations
+
+Storage capacity comes from storage allocations. Each allocation belongs to one
+pool and supplies a size in GiB from a start instant, optionally to an end
+instant. An allocation with no end is open ended.
+
+A pool that declares no allocation gets one open-ended fallback allocation of
+1024 GiB from the bootstrap. There is no separate global storage capacity
+setting.
+
+The same 60-second grid and the same live-session phases used by compute are
+used by storage. A storage allocation write is refused if any block held by a
+live reservation would be left with less supply than the reservation asks for.
+The check and the write run in the storage booking transaction under the
+storage advisory lock.
+
+## The storage invariant
+
+For every storage pool and every block, the pool's supply is the sum of its
+allocations covering that block. The pool's demand is the sum of its live
+storage reservations covering that block. Supply must be at least demand.
+
+A storage reservation counts as live while its session phase is one of the
+live phases used by the booking query. Terminal and initial sessions do not
+count. A reservation rejected during the provisional pipeline stops counting
+because its session becomes `REJECTED`.
+
+Storage and compute have separate capacity, separate SQL and separate
+resource-type advisory locks. They share the block grid and the hull arithmetic,
+not the capacity table.
+
+Bind reservations follow the same invariant, but bind capacity is
+accounting-only. No real host directory is allocated or managed by the broker.
+A bind-specific pool class can add real host-path handling later without
+changing the pipeline or the response shape.
+
+## The provisional compute-and-storage pipeline
+
+An offer-set request is built in three stages:
+
+1. **Provisional compute.** Generate compute offers and commit a candidate
+   session and its compute reservation for each one, under the compute
+   resource-type lock.
+2. **Provisional storage.** For each candidate and each storage result, derive
+   the storage window, ask enabled pools of the result's class for an offer, and
+   book a storage reservation from the first offer. Each storage reservation is
+   flushed before the next one, so a candidate cannot over-commit itself. This
+   runs under the storage resource-type lock, in a separate transaction.
+3. **Confirmation.** Select the complete candidates in a separate transaction,
+   sort them by compute start, cap them at the request limit, reject the
+   unselected candidates and set the final result.
+
+Every candidate gets an expiry request before later entity builds. If a stage
+fails, the candidate is rejected or expires and its reservations stop being
+live. Accepting one offer rejects its siblings and schedules their component
+releases.
+
+The direct execution path runs the same pipeline with one candidate.
+
+A storage candidate is rejected when:
+
+* no enabled pool serves the result's class (`urn:no-enabled-storage-pool`);
+* the pools exist but none has capacity for the interval
+  (`urn:storage-capacity-unavailable`);
+* the offer interval does not cover the required window
+  (`urn:storage-window-mismatch`);
+* data preparation cannot be scheduled before it is needed
+  (`urn:data-prepare-scheduling`);
+* storage preparation cannot be scheduled before it is needed
+  (`urn:storage-prepare-scheduling`);
+* storage cannot be held long enough through release
+  (`urn:storage-release-scheduling`).
+
 ## The booking grid
 
 The broker books in blocks of 60 seconds. A booking query searches a two hour
@@ -148,11 +278,17 @@ one open-ended allocation from the bootstrap fallback: 256 cores and 256 GiB.
 There is no separate global capacity setting and no global limit beside the
 pool's own allocations.
 
+Storage uses the same grid and the same live-session phases. Storage and compute
+keep separate booking and allocation SQL, because they sum different dimension
+columns and join different reservation tables. The storage query is scoped to
+the pool named by the storage result, so a reservation in one pool does not
+consume another pool's capacity.
+
 The same grid and the same live-session phases are used when an allocation is
 created, updated or deleted. The write is refused if any block held by a live
 reservation would be left with less supply than the reservation asks for. The
-check and the write run in the booking transaction under the booking advisory
-lock, so an allocation change cannot commit against a stale view of the
+check and the write run in the booking transaction under the resource-type
+advisory lock, so an allocation change cannot commit against a stale view of the
 reservations.
 
 The search also reads the blocks around the requested window, because a new
@@ -245,6 +381,12 @@ Messages to look for on the offer set:
 |---|---|
 | `urn:start-interval-clamped` | The requested window began before the platform could start, so it was clamped forward. |
 | `urn:start-interval-past` | The requested window ended before the platform could start, so no offer can start inside it. |
+| `urn:no-enabled-storage-pool` | No enabled storage pool serves the class the storage result needs. |
+| `urn:storage-capacity-unavailable` | Storage pools of the class exist, but none has capacity for the required interval. |
+| `urn:storage-window-mismatch` | The storage offer does not cover the required storage window. |
+| `urn:data-prepare-scheduling` | The data cannot be prepared before it is needed. |
+| `urn:storage-prepare-scheduling` | Storage cannot be prepared before it is needed. |
+| `urn:storage-release-scheduling` | Storage cannot be held long enough through release. |
 
 ## Related
 
@@ -252,3 +394,8 @@ Messages to look for on the offer set:
 * [#154](https://github.com/uksrc/Calycopis-broker/issues/154) — zero delay start times
 * [#158](https://github.com/uksrc/Calycopis-broker/issues/158) — the reservation window across preparing, available and releasing
 * [#169](https://github.com/uksrc/Calycopis-broker/issues/169) — booking across resource types
+* [#78](https://github.com/uksrc/Calycopis-broker/issues/78) — storage resource pools
+* [#216](https://github.com/uksrc/Calycopis-broker/issues/216) — shared resource pool abstraction
+* [PR #245](https://github.com/uksrc/Calycopis-broker/pull/245) — the provisional compute-and-storage pipeline
+* [PR #246](https://github.com/uksrc/Calycopis-broker/pull/246) — confirmation, release and concurrency hardening
+* [PR #247](https://github.com/uksrc/Calycopis-broker/pull/247) — shared resource pool abstraction

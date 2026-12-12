@@ -467,13 +467,14 @@ approved. Push the branch to the fork and open a pull request against
 
 ## Status
 
-status: in-progress
-details: Implementation is complete and verified on 2026-12-11 on branch
-  `20261211-zrq-generic-resource-pool-abstraction` from `main` at `37ccd6f8`.
+status: completed
+details: Implemented on 2026-12-11 on branch
+  `20261211-zrq-generic-resource-pool-abstraction`, commit `9f5c8e7d`, and
+  merged on `main` as
+  [PR #247](https://github.com/uksrc/Calycopis-broker/pull/247) at `6faf338a`.
   Java: 201 tests passed. Docker: 228 passed. Mock: 222 passed. Docker storage
   state tests and release tests: 11 passed, 1 skipped. Storage atomicity and
   allocation race tests: 5 passed. Mock storage pool state test: 1 passed.
-  Commit and pull request are being created from this worktree.
 
 ## AIMetrics
 
@@ -501,6 +502,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-11T14:04:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-11T17:30:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-v4.1-flash-1017",
