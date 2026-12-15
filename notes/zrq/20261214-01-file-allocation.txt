@@ -1,0 +1,187 @@
+#
+# <meta:header>
+#   <meta:licence>
+#     Copyright (c) 2026, University of Manchester (http://www.manchester.ac.uk/)
+#
+#     This information is free software: you can redistribute it and/or modify
+#     it under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     This information is distributed in the hope that it will be useful,
+#     but WITHOUT ANY WARRANTY; without even the implied warranty of
+#     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#     GNU General Public License for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with this software. If not, see <http://www.gnu.org/licenses/>.
+#   </meta:licence>
+# </meta:header>
+#
+#zrq-notes-indent
+#
+# AIMetrics: []
+#
+
+    Target:
+
+        How to reserve space on a file system we don't control.
+
+    Result:
+
+        Work in progress ...
+
+# -----------------------------------------------------
+
+==START==
+Is there a way for a Java program to replace (overwrite) the contents of an existing file ?
+==END==
+
+--START--
+Yes—in Java 11 and later, Files.writeString(path, content) replaces an existing file's contents in one call because it creates the file if missing and truncates it to zero bytes before writing by default.
+
+Simple one-call overwrite (Java 11+)
+
+Use java.nio.file.Files.writeString when the new content fits comfortably in memory. Passing no open options defaults to CREATE, TRUNCATE_EXISTING, and WRITE using UTF-8:
+java
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class OverwriteExample {
+    public static void main(String[] args) throws IOException {
+        Path file = Path.of("file.txt");
+        Files.writeString(file, "new content\n");
+    }
+}
+Use code with caution.
+• Binary data. Use Files.write(file, byteArray) instead of writeString.
+• Fail if the file does not exist. Pass StandardOpenOption.WRITE and StandardOpenOption.TRUNCATE_EXISTING explicitly (leaving out CREATE) so Java throws NoSuchFileException instead of creating a new file.
+• Older Java (Java 7–10). Use Files.write(Paths.get("file.txt"), "new content\n".getBytes(StandardCharsets.UTF_8)).
+
+Streaming large files
+
+When writing large output line by line without loading everything into a single String, open a BufferedWriter in a try-with-resources block (it also truncates existing contents by default):
+java
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+try (BufferedWriter writer = Files.newBufferedWriter(Path.of("file.txt"))) {
+    writer.write("first line");
+    writer.newLine();
+    writer.write("second line");
+    writer.newLine();
+}
+Use code with caution.
+
+Crash-safe replacement (temp file + move)
+
+Direct truncation empties the file immediately, so a crash or exception mid-write leaves a partial or empty file. For config or data files on Linux, write to a temporary file in the same directory (same filesystem) and move it over the target:
+java
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
+Path target = Path.of("/path/to/file.txt");
+Path temp = Files.createTempFile(target.getParent(), ".tmp-", ".part");
+try {
+    Files.writeString(temp, "new content\n");
+    try {
+        Files.move(temp, target,
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE);
+    } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+} finally {
+    Files.deleteIfExists(temp);
+}
+Use code with caution.
+• Permissions caveat. Files.createTempFile creates the temp file with restrictive owner-only permissions (0600 on Linux). If other users or processes must read target, copy or set its POSIX permissions with Files.setPosixFilePermissions before moving.
+If you share:
+• Your Java version
+• Whether the data is small text, binary bytes, or a large stream
+• Whether you need to preserve Linux file permissions/ownership
+I can tailor the exact method and exception handling to your code.
+--END--
+
+==START==
+I'm exploring a mechanism for reserving storage space by creating a placeholder file with intended size, and then overwriting the contents with the real data.
+==END==
+
+--START--
+To genuinely reserve disk blocks on Linux from Java, call fallocate(2) (or posix_fallocate(3)) rather than RandomAccessFile.setLength(), and then overwrite the file in place without truncating or replacing it.
+
+Why standard Java resizing does not reserve space
+
+• Sparse files by default. RandomAccessFile.setLength(size) and truncate only raise the file's apparent size (st_size) via ftruncate. On ext4 and XFS, they leave unallocated holes (st_blocks stays near zero), so later writes can still fail with ENOSPC (out of space). [1] (/goto?url=CAESngEBxCJF1w9KqnJNtdjXgLHjutv1itb9hiQW5CMC5ycL6aOfhKx7vollmHWjG2pGpewKCwgFmslpLcwibljOzRyFhJUg3jq6_MIXSZu8zOntXsSI8RIIxwOA9wuiFfTOuKzrZMY-eb0Z3CD4aSq2uDCNAXpJlcs769vz9HNIs7Skc9T2y3m9SC5IJ68nbo6xw9pm0nQ6ea-9M3FB5DpsmQ), [2] (/goto?url=CAEScAHEIkXXHgF5b8mOfginGikp0_quA1sWDG2afzhYLFBggAlTO-vBMvrlLE6uEmBicZem9YMD6AYs3tnKyqv1SITwlEoCORTfWHn3gsm5iguSS5P6QYBox2rkftIRHujCsoHO3yTRkBNxRI_xnUnl_pw)
+• Fast block reservation with fallocate. The Linux fallocate syscall claims real extents on disk immediately and marks them as unwritten, avoiding the I/O cost of writing zeros across the whole file. [1] (/goto?url=CAESfAHEIkXXP0PAROAulInIynlvVYExptm_l81vYJSovKVj1ivrtVioUfYcCtqzlC7iAduXWNzTf2QXZwYi1fDqYeliyNEsyrNf_swKIMEl97zivYXewRczXUmKnLoK1gGEaaTu4YxLEkgeFcKl8vCuG-nlCggQUXwkM4DhdjY)
+
+Step 1: Preallocate the placeholder file
+
+Java's standard library does not expose fallocate directly, so invoke it via the fallocate CLI (or call posix_fallocate through Java's Foreign Function & Memory API on Java 22+): [1] (/goto?url=CAEShwEBxCJF16VdkKyHZwQ7Aa8NCuBqAD-z9vXJnNFbyavHPlOFzVLHKWUzTZ-0yeMh8l-2ZxFzNL2C_kYsTgciW9_G-oqOeAm4DAuYGIVQdtmrJxCeq6CI_7djsiHAe7vSqwEOk0_IeQIg6OX9GK148s0VvoTkBpTrOPLy1pTkoVSFfcd8HaEO1Io), [2] (/goto?url=CAESngEBxCJF1w9KqnJNtdjXgLHjutv1itb9hiQW5CMC5ycL6aOfhKx7vollmHWjG2pGpewKCwgFmslpLcwibljOzRyFhJUg3jq6_MIXSZu8zOntXsSI8RIIxwOA9wuiFfTOuKzrZMY-eb0Z3CD4aSq2uDCNAXpJlcs769vz9HNIs7Skc9T2y3m9SC5IJ68nbo6xw9pm0nQ6ea-9M3FB5DpsmQ)
+java
+import java.io.IOException;
+import java.nio.file.Path;
+
+Path placeholder = Path.of("/var/data/slot-01.bin");
+long sizeBytes = 100L * 1024 * 1024; // 100 MiB
+
+Process p = new ProcessBuilder("fallocate", "-l", Long.toString(sizeBytes), placeholder.toString())
+        .inheritIO()
+        .start();
+try {
+    if (p.waitFor() != 0) {
+        throw new IOException("fallocate failed with exit code " + p.exitValue());
+    }
+} catch (InterruptedException e) {
+    Thread.currentThread().interrupt();
+    throw new IOException("Interrupted during preallocation", e);
+}
+Use code with caution.
+• Verify real allocation. Apparent size (ls -lh) matches du -h when blocks are truly reserved. If the filesystem does not support fallocate, pass -x to fall back to posix_fallocate (which writes zeros if needed, at lower speed). [1] (/goto?url=CAESZQHEIkXXd20U0--IADjzYavbr9WW0Ji3RxL5BBIEfd61CA3sfiQRW2x8QD4Eiv8tohXzs0YnnrAQl4Eu_xJ7WRWOngGLneyCF4s0UsbuQvmuugpbJezr_EO-4sL-zhe6zkJQNuk0), [2] (/goto?url=CAEScQHEIkXXftkAcEhC97gPLWd12eDXFE0n5oAt_lNQ9Q-nO-azboTZDN4HP6qYp6P7jxzRNRHMm9zYIBirswYBIb76WE4Fzis21WBca4JfEsW_hp2Gk4MANBwkGKgzmpqkIapbWeSWtrBHAuoTWZv4IzJh)
+
+Step 2: Overwrite in place without releasing the reservation
+
+Do not use Files.writeString, Files.write, Files.newBufferedWriter (with default options), or the temp-file-plus-mv pattern here:
+• Avoid TRUNCATE_EXISTING. Truncating shrinks the file to zero bytes and frees the reserved extents before your new data is written.
+• Avoid temp-file + move. Writing a second file requires double the free space instead of consuming the reserved slot.
+Instead, open the existing placeholder with StandardOpenOption.WRITE only (omitting TRUNCATE_EXISTING and CREATE), write from offset 0, and trim any leftover tail with truncate(bytesWritten) once finished:
+java
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+
+Path target = Path.of("/var/data/slot-01.bin");
+ByteBuffer payload = ByteBuffer.wrap(realDataBytes);
+
+try (FileChannel ch = FileChannel.open(target, StandardOpenOption.WRITE)) {
+    long written = 0;
+    while (payload.hasRemaining()) {
+        written += ch.write(payload);
+    }
+    ch.truncate(written); // shrinks to actual payload size if smaller than reserved
+    ch.force(true);       // flushes data and metadata to storage
+}
+Use code with caution.
+
+Filesystem caveats to watch for
+
+• Copy-on-write filesystems (Btrfs, ZFS). Overwriting an existing extent allocates new blocks before freeing old ones, so a preallocated placeholder does not guarantee zero extra space during overwrite unless copy-on-write is disabled for that file (for example, chattr +C on an empty Btrfs file before allocating).
+• Crash tracking. Because the file already has its full placeholder size on disk, readers cannot tell from file size alone whether real data has been written yet. Track completion with a header (magic bytes, length, checksum) inside the file or rename the file within the same directory once ch.force(true) completes.
+If you share:
+• Your target Linux filesystem (ext4, XFS, Btrfs, ZFS, tmpfs)
+• Whether the final payload is always the exact reserved size or smaller than the upper bound
+• Whether you want a pure in-process call (Java 22+ FFM) instead of spawning fallocate
+I can tailor the allocation helper and header/commit layout.
+--END--
+
+
+
+
