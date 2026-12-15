@@ -1,0 +1,274 @@
+#
+# <meta:header>
+#   <meta:licence>
+#     Copyright (c) 2026, University of Manchester (http://www.manchester.ac.uk/)
+#
+#     This information is free software: you can redistribute it and/or modify
+#     it under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     This information is distributed in the hope that it will be useful,
+#     but WITHOUT ANY WARRANTY; without even the implied warranty of
+#     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#     GNU General Public License for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with this software. If not, see <http://www.gnu.org/licenses/>.
+#   </meta:licence>
+# </meta:header>
+#
+#zrq-notes-indent
+#
+# AIMetrics: []
+#
+
+    Target:
+
+        Launch the DeepSeek harness in a container
+        with our projects mounted as volumes.
+
+    Result:
+
+        Work in progress ...
+
+
+# -----------------------------------------------------
+# Install developer tools.
+#[user@desktop]
+
+    sudo dnf install git
+
+    sudo dnf install jq yq
+
+    sudo dnf install podman
+
+
+# -----------------------------------------------------
+# Enable the Podman service.
+#[user@desktop]
+
+    systemctl --user enable --now podman
+    systemctl --user enable --now podman.socket
+
+    systemctl --user start podman
+    systemctl --user start podman.socket
+
+    systemctl --user status podman
+
+--START--
+● podman.service - Podman API Service
+     Loaded: loaded (/usr/lib/systemd/user/podman.service; enabled; preset: disabled)
+    Drop-In: /usr/lib/systemd/user/service.d
+             └─10-timeout-abort.conf
+     Active: active (running) since Mon 2026-12-07 14:36:47 GMT; 3s ago
+ Invocation: c56fd29d02e04a3a9f78ea7b6028daad
+TriggeredBy: ● podman.socket
+       Docs: man:podman-system-service(1)
+   Main PID: 107805 (podman)
+      Tasks: 9 (limit: 18080)
+     Memory: 14.6M (peak: 15M)
+        CPU: 100ms
+     CGroup: /user.slice/user-1000.slice/user@1000.service/app.slice/podman.service
+             └─107805 /usr/bin/podman --log-level=info system service
+
+Dec 07 14:36:47 methionine systemd[1423]: Starting podman.service - Podman API Service...
+Dec 07 14:36:47 methionine systemd[1423]: Started podman.service - Podman API Service.
+Dec 07 14:36:47 methionine podman[107805]: time="2026-12-07T14:36:47Z" level=info msg="/usr/bin/podman filtering at log level info"
+Dec 07 14:36:47 methionine podman[107805]: time="2026-12-07T14:36:47Z" level=info msg="Setting parallel job count to 13"
+Dec 07 14:36:47 methionine podman[107805]: time="2026-12-07T14:36:47Z" level=info msg="Using sqlite as database backend"
+Dec 07 14:36:47 methionine podman[107805]: time="2026-12-07T14:36:47Z" level=info msg="Using systemd socket activation to determine API endpoint"
+Dec 07 14:36:47 methionine podman[107805]: time="2026-12-07T14:36:47Z" level=info msg="API service listening on \"/run/user/1000/podman/podman.sock\". URI: \"unix:///run/us>
+--END--
+
+
+    systemctl --user status podman.socket
+
+--START--
+● podman.socket - Podman API Socket
+     Loaded: loaded (/usr/lib/systemd/user/podman.socket; enabled; preset: disabled)
+     Active: active (listening) since Mon 2026-12-07 14:36:40 GMT; 41s ago
+ Invocation: 1d5c4a715937431ea7875da8d43e80d6
+   Triggers: ● podman.service
+       Docs: man:podman-system-service(1)
+     Listen: /run/user/1000/podman/podman.sock (Stream)
+
+Dec 07 14:36:40 methionine systemd[1423]: Listening on podman.socket - Podman API Socket.
+--END--
+
+
+# -----------------------------------------------------
+# Create a podman secrets for our GITHUB_TOKENs.
+#[user@desktop]
+
+    ~/bin/getsecret 'github.dsh-token-uksrc' \
+    | podman secret create \
+        --replace \
+        'dsh-github-token-uksrc' \
+        -
+
+    ~/bin/getsecret 'github.dsh-token-zarquan' \
+    | podman secret create \
+        --replace \
+        'dsh-github-token-zarquan' \
+        -
+
+--START--
+5be7f7efccdf539484b777630
+e175ad9634c2c9c70300eac22
+--END--
+
+
+# -----------------------------------------------------
+# Confogure our subnet pools.
+#[user@desktop]
+
+--START--
+Error: netavark: could not find free subnet from subnet pools
+--END--
+
+    #
+    # Caused by our LAN reserving the whole 10. address space.
+    # Fix is to configure specific subnets for Podman to use.
+    #
+
+    sudo -s
+
+cat > /etc/containers/containers.conf << EOF
+[network]
+default_subnet = "192.168.129.0/24"
+
+default_subnet_pools = [
+  {"base" = "192.168.129.0/24", "size" = 24},
+  {"base" = "192.168.130.0/24", "size" = 24},
+  {"base" = "192.168.131.0/24", "size" = 24},
+  {"base" = "192.168.132.0/24", "size" = 24},
+]
+EOF
+
+    exit
+
+    cat /etc/containers/containers.conf
+
+--START--
+[network]
+default_subnet = "192.168.129.0/24"
+
+default_subnet_pools = [
+  {"base" = "192.168.129.0/24", "size" = 24},
+  {"base" = "192.168.130.0/24", "size" = 24},
+  {"base" = "192.168.131.0/24", "size" = 24},
+  {"base" = "192.168.132.0/24", "size" = 24},
+]
+--END--
+
+
+# -----------------------------------------------------
+# Launch the container with our projects mounted as volumes.
+#[user@desktop]
+
+    source "${HOME:?}/agents.env"
+    source "${HOME:?}/lithosia.env"
+    source "${HOME:?}/calycopis.env"
+
+    source "${CALYCOPIS_CODE}/bin/container-host.sh"
+
+    podman network create \
+        --ignore \
+        "calycopis-dsh-net"
+
+    podman pod create \
+        --replace \
+        --name    "calycopis-dsh-pod" \
+        --network "calycopis-dsh-net" \
+        --publish 3081:3081
+
+    podman run \
+        --rm \
+        --tty \
+        --interactive \
+        --pod    "calycopis-dsh-pod" \
+        --name   "calycopis-dsh-container" \
+        --env    "CONTAINER_HOST=unix:///run/podman/podman.sock" \
+        --volume "${HOST_CONTAINER_PATH}:/run/podman/podman.sock:rw,Z" \
+        --env    "CALYCOPIS_CODE=/Calycopis/Calycopis-broker" \
+        --volume "${CALYCOPIS_CODE:?}:/Calycopis/Calycopis-broker:rw,Z" \
+        --env    "TREBULA_CODE=/Calycopis/Calycopis-openapi" \
+        --volume "${TREBULA_CODE:?}:/Calycopis/Calycopis-openapi:rw,Z" \
+        --env    "CALYCOPIS_SCRATCH=/Calycopis/agents/scratch" \
+        --volume "${AGENTS_SCRATCH:?}:/Calycopis/agents/scratch:rw,Z" \
+        --env    "LITHOSIA_CODE=/Zarquan/Lithosia-docker" \
+        --volume "${LITHOSIA_CODE:?}:/Zarquan/Lithosia-docker:rw,Z" \
+        --env    "ACSALA_CODE=/Zarquan/Acsala-agents" \
+        --volume "${ACSALA_CODE:?}:/Zarquan/Acsala-agents:rw,Z" \
+        --env    "ZARQUAN_SCRATCH=/Zarquan/agents/scratch" \
+        --volume "${AGENTS_SCRATCH:?}:/Zarquan/agents/scratch:rw,Z" \
+        --env    "DSH_HOME=/opt/dsh" \
+        --volume "${DSH_HOME:?}:/opt/dsh:rw,Z" \
+        --secret 'dsh-github-token-uksrc' \
+        --secret 'dsh-github-token-zarquan' \
+        localhost/zarquan/lithosia-quadra:2026.12.07 \
+            bash
+
+--START--
+....
+....
+--END--
+
+
+# -----------------------------------------------------
+# Run our initialisation script.
+# ** only required the first time this combination of container and workspace are used.
+#[root@lithosia-dsh-pod]
+
+    /usr/local/bin/init-dsh.sh
+
+--START--
+---- ----
+Installing the web proxy module
+Already up to date
+Progress: resolved 1, reused 1, downloaded 0, added 0, done
+Done in 1.9s using pnpm v10.33.0
+---- ----
+Applying the fix to dsh-client-connection
+const inject = ["webServer", "credentials"];
+---- ----
+--END--
+
+
+# -----------------------------------------------------
+# Run the DSH web profile.
+#[root@lithosia-dsh-pod]
+
+    dsh web --no-open
+
+--START--
+dsh web: http://127.0.0.1:3080/?token=gotPJJfSAJ-9Ihr-XxwwJ0Iwg-LOOde77LvzCCLhfgo
+--END--
+
+
+# -----------------------------------------------------
+# -----------------------------------------------------
+# Login to the harness from the desktop, using the token.
+#[user@desktop]
+
+    firefox \
+        --new-window \
+        'http://127.0.0.1:3081/?token=....'
+
+
+# -----------------------------------------------------
+# Useful prompts ...
+#[user@dsh]
+
+    Please create an implementation plan for the next stage of the project.
+
+    I approve this plan. Please go ahead and implement it.
+
+    I approve these changes. Please commit the changes and create a pull request.
+
+    I have merged the pull request. Please update the local clone and fork to match.
+
+
+
+

@@ -1,0 +1,290 @@
+#
+# <meta:header>
+#   <meta:licence>
+#     Copyright (c) 2026, University of Manchester (http://www.manchester.ac.uk/)
+#
+#     This information is free software: you can redistribute it and/or modify
+#     it under the terms of the GNU General Public License as published by
+#     the Free Software Foundation, either version 3 of the License, or
+#     (at your option) any later version.
+#
+#     This information is distributed in the hope that it will be useful,
+#     but WITHOUT ANY WARRANTY; without even the implied warranty of
+#     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#     GNU General Public License for more details.
+#
+#     You should have received a copy of the GNU General Public License
+#     along with this software. If not, see <http://www.gnu.org/licenses/>.
+#   </meta:licence>
+# </meta:header>
+#
+#zrq-notes-indent
+#
+# AIMetrics: []
+#
+
+    Target:
+
+        A list of smaller projects to improve things.
+
+    Result:
+
+        Work in progress ...
+
+# -----------------------------------------------------
+# Add storage metrics
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-broker/issues/249
+
+    Building on the work done on the Calycopis-broker project, create a plan for adding
+    Prometheus and Grafana metrics for the storage pools.
+
+    Previous work:
+    * [20261120-03-grafana-compute-pool-metrics-310c62f0.plan]
+      (https://github.com/uksrc/Calycopis-broker/blob/main/agents/plans/20261120-03-grafana-compute-pool-metrics-310c62f0.plan.md)
+    * [20261125-01-storage-resource-pools-and-booking-across-resource-types-059e5e37.plan]
+      (https://github.com/uksrc/Calycopis-broker/blob/main/agents/plans/20261125-01-storage-resource-pools-and-booking-across-resource-types-059e5e37.plan.md)
+
+    The plan should include adding two new panels to the Grafana desktop:
+    * A panel that overlays lines for the percentage available/used for all of the compute pools in one graph.
+    * A panel that overlays lines for the percentage available/used for all of the storage pools in one graph.
+
+
+# -----------------------------------------------------
+# Simplify /direct error responses.
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-broker/issues/250
+
+    Building on the work done to add support for RFC 9457 error responses to the
+    [Calycopis-openapi](https://github.com/uksrc/Calycopis-openapi) and
+    [Calycopis-broker](https://github.com/uksrc/Calycopis-broker) projects.
+
+    Create a plan to simplify the error handling, removing the
+    `calycopis.broker.errors.direct-execution-problem-details`
+    switch and make all of the endpoints, including the `/direct` path,
+    return RFC 9457 error responses.
+
+    Previous work :
+    * https://github.com/uksrc/Calycopis-broker/issues/90
+    * https://github.com/uksrc/Calycopis-openapi/pull/38
+    * https://github.com/uksrc/Calycopis-broker/pull/185
+
+
+# -----------------------------------------------------
+# Add Ivoa prefix to the OpenAPI classes.
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-openapi/issues/42
+
+    The Calycopis-openapi project uses a Maven build option to add an `Ivoa` prefix
+    to the Java classes generated from the model, resulting in Java class names like
+    `net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase`.
+
+    ```
+    <plugin>
+        <groupId>org.openapitools</groupId>
+        <artifactId>openapi-generator-maven-plugin</artifactId>
+        ....
+        <executions>
+            <execution>
+                ....
+                <configuration>
+                    ....
+                    <modelNamePrefix>${calycopis.model.prefix}</modelNamePrefix>
+    ```
+        
+    Create a plan to add the `Ivoa` prefix to all of the classes in the OpenAPI schema itelf,
+    removing the need for the Maven build option. So that `SimpleExecutionSessionPhase` becomes
+    `IvoaSimpleExecutionSessionPhase` in the OpenAPI schema.
+        
+    The result should be the same for the generated Java classes,
+    `net.ivoa.calycopis.openapi.spring.model.IvoaSimpleExecutionSessionPhase` stays the same,
+    but the generated Python class names should include the `Ivoa` prefix,
+    so `SimpleExecutionSessionPhase` becomes `IvoaSimpleExecutionSessionPhase`.
+        
+    To reflect the changes to the schema, update the version number for the `Calycopis-openapi`
+    project from `1.0.9` to `1.0.10`.
+
+
+# -----------------------------------------------------
+# Add Ivoa prefix to the OpenAPI classes.
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-broker/issues/251
+
+    Following on from Calycopis-openapi [issues #42](https://github.com/uksrc/Calycopis-openapi/issues/42),
+    create a plan for a follow-on task that updates the Calycopis-broker project to use the new libraries,
+    including updating the Python integration tests to use the new class names in the client library.
+
+
+# -----------------------------------------------------
+# Evaluate the update pattern
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-openapi/issues/41
+
+    The current project use a custom designed mechanism for updating objects.
+
+    The update mechanism uses a `components/schemas/AbstractUpdate` base class
+    with a `kind` URI to define a polymorphic set of update operations with different
+    parameters and effects. 
+
+    Write a document evaluating the costs and benefits of replacing the custom update
+    mechanism with a mechanism based on the RFC 6902 JSON patch standard.
+
+    The evaluation should include the costs and benefits of extending RFC 6902 to use
+    `application/json-patch+yaml` as the Content-type to enable the service to accept
+    updates in YAML as well as JSON.
+
+    The evaluation should take into account the link between the update mechanism and
+    the corresponding options mechanism for describing what update actions a user
+    is able to do.
+
+    
+# -----------------------------------------------------
+# Create an OpenAPI schema for the admin interface
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-openapi/issues/43
+
+    Create a plan to develop an OpenAPI schema and generate client libraries for the
+    `/admin` endpoints of the Calycopis-broker service.
+
+    The new project should start by creating a local clone of the
+    [Calycopis-cecrops](https://github.com/Zarquan/Calycopis-cecrops) project.
+
+    * Local path: ${CECROPS_CODE} /Calycopis/Calycopis-cecrops
+    * GitHub origin: https://github.com/Zarquan/Calycopis-cecrops
+    * GitHub (uksrc) upstream: https://github.com/uksrc/Calycopis-cecrops
+
+    The project should be named after the red-banded hairstreak
+    ([Calycopis cecrops](https://en.wikipedia.org/wiki/Red-banded_hairstreak))
+    butterfly.
+
+    The new project should follow the same structure as the Calycopis-openapi project,
+    defining the webservice endpoints in `schema/v1.0/calycpois-cecrops.yaml` and the
+    schema components in `schema/v1.0/cecrops-components.yaml`.
+
+    The schema should define OpenAPI interfaces to replace all of the `/admin' endpoints
+    implemented in the Calycopis-broker project using Spring @RestController classes.
+
+    The new project should follow the same pattern as the Calycopis-openapi project,
+    using the `Content-Type` and `Accepts` http headers to provide support for both
+    `application/json` and `application/yaml` content types, and generate
+    `application/problem+json` RFC 9457 responses for errors.
+
+    The new project should follow the same pattern as the Calycopis-openapi project,
+    using a similar update mechanism to update pools, policies, and allocations.
+
+    The new project should follow the same pattern as the Calycopis-openapi project
+    and include `codegen` directories for `openapi`, `python`, and `java`, with the
+    build scripts and code to generate Python and Java client libraries along with
+    the server side stubs for a Spring Boot project.
+
+    The new project should follow the same pattern as the Calycopis-openapi project
+    and import the [Calycopis-Isobeon](https://github.com/ivoa/Calycopis-Isobeon)
+    project as a git submodule and use it to combine the separate schema files into
+    a single schema file for the code generators to use.
+
+
+# -----------------------------------------------------
+# Implement the OpenAPI based admin interface
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-broker/issues/252
+
+    Following on from Calycopis-openapi issue 43,
+    [Create an OpenAPI schema for the admin interface](https://github.com/uksrc/Calycopis-openapi/issues/43).
+
+    Create a plan to update the Calycopis-broker project to make use
+    of the new client libraries and Spring service stubs.
+
+    * Updating the Java webapp to make ouse of the Spring service delegate interfaces
+      generated from the OpenAPI schema.
+    * Replacing the @RestController classes for the '/admin' endpoints and their
+      associated request and response classes.      
+    * Updating the Python integration tests to use the new Python client library
+      to interact with the admin side of the service.
+
+    This work replaces issues #217 
+
+
+# -----------------------------------------------------
+# Develop a Kubernetes platform
+#[user@dsh]
+
+    https://github.com/uksrc/Calycopis-broker/issues/253
+
+    Create a high-level plan for developing a Platform that can manage jobs on a Kubernetes cluster.
+    Splitting the work into a series of managable stages that can be implemented as individual pull
+    requests with clear and testable acceptance criteria.
+
+    Including:
+    - A ComputePool that launches docker containers in Kubernetes Pods.
+      - Non-interactive tasks with no fixed start time.
+      - Interactive tasks with immediate start time and a connector to an interactive user interface.
+    - A StoragePool that allocates storage space using persitent volume claims.
+    
+
+# -----------------------------------------------------
+# Develop a Slurm platform
+#[user@dsh]
+
+    Create a high-level plan for developing a Platform that can manage jobs on a Slurm cluster.
+    Splitting the work into a series of managable stages that can be implemented as individual pull
+    requests with clear and testable acceptance criteria.
+        
+    Including:
+    - A ComputePool that launches docker containers on a Slurm cluster.
+      - Non-interactive tasks with no fixed start time.
+      - Interactive tasks with immediate start time and a connector to an interactive user interface.
+    - Explore ideas for how we can manage storage on a Slurm cluster.
+
+
+# -----------------------------------------------------
+# 
+#[user@dsh]
+
+    Create a plan for adding time measurment to LifecycleComponents.
+    Recording the actual values for start and duration alongside the offered values.
+
+    - prepare_start_instant_seconds
+    becomes
+    - offered_prepare_start_instant_seconds
+    - actual_prepare_start_instant_seconds
+    
+    - prepare_duration_seconds
+    becomes
+    - offered_prepare_duration_seconds
+    - actual_prepare_duration_seconds
+
+    - available_start_instant_seconds
+    becomes
+    - offered_available_start_instant_seconds
+    - actual_available_start_instant_seconds
+
+    - available_duration_seconds
+    becomes
+    - offered_available_duration_seconds
+    - actual_available_duration_seconds
+    
+    - release_start_instant_seconds
+    becomes
+    - offered_release_start_instant_seconds
+    - actual_release_start_instant_seconds
+
+    - release_duration_seconds
+    becomes
+    - offered_release_duration_seconds
+    - actual_release_duration_seconds
+
+
+    
+    
+    
+
+
+
+
