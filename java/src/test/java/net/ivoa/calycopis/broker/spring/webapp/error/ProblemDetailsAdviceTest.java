@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "timestamp": "2026-12-22T11:10:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -42,6 +52,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -53,6 +65,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import net.ivoa.calycopis.broker.engine.entities.session.simple.InvalidExecutionSessionUpdateException;
+import net.ivoa.calycopis.openapi.spring.model.IvoaMessageItem;
 
 /**
  * Tests for the RFC 9457 problem details advice.
@@ -164,6 +177,28 @@ public class ProblemDetailsAdviceTest
         }
 
     @Test
+    public void executionRejectedReturnsProblemDetails() throws Exception
+        {
+        this.mockMvc.perform(
+            get("/test/execution-rejected")
+            ).andExpect(
+                status().isBadRequest()
+            ).andExpect(
+                content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+            ).andExpect(
+                jsonPath("$.type").value("urn:ivoa:calycopis:error:execution-rejected")
+            ).andExpect(
+                jsonPath("$.title").value("Execution request rejected")
+            ).andExpect(
+                jsonPath("$.status").value(400)
+            ).andExpect(
+                jsonPath("$.instance").value("/test/execution-rejected")
+            ).andExpect(
+                jsonPath("$.messages[0].message").value("Rejected for test")
+            );
+        }
+
+    @Test
     public void frameworkExceptionUsesProblemDetails() throws Exception
         {
         this.mockMvc.perform(
@@ -210,6 +245,28 @@ public class ProblemDetailsAdviceTest
             throw new BrokerProblemException(
                 ProblemType.ACCESS_DENIED,
                 "The authenticated identity is not allowed to update this execution session."
+                );
+            }
+
+        @GetMapping("/test/execution-rejected")
+        public String executionRejected()
+            {
+            IvoaMessageItem message = new IvoaMessageItem();
+            message.setKind(
+                "urn:ivoa:calycopis:message:execution-rejected"
+                );
+            message.setLevel(
+                IvoaMessageItem.LevelEnum.ERROR
+                );
+            message.setMessage(
+                "Rejected for test"
+                );
+            throw new BrokerProblemException(
+                ProblemType.EXECUTION_REJECTED,
+                "Rejected for test",
+                List.of(
+                    message
+                    )
                 );
             }
 
