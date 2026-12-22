@@ -88,6 +88,16 @@
  *       "value": 5,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "timestamp": "2026-12-22T11:10:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 5,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -119,6 +129,18 @@ public enum ProblemType
         HttpStatus.BAD_REQUEST,
         "execution-rejected",
         "Execution request rejected"
+        ),
+
+    INVALID_IDENTITY(
+        HttpStatus.BAD_REQUEST,
+        "invalid-identity",
+        "Invalid identity request"
+        ),
+
+    IDENTITY_NAME_IN_USE(
+        HttpStatus.CONFLICT,
+        "identity-name-in-use",
+        "Identity name already in use"
         ),
 
     SESSION_NOT_FOUND(

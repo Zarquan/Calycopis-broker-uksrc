@@ -48,6 +48,16 @@
 #       "value": 5,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "timestamp": "2026-12-22T11:10:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 5,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -56,14 +66,14 @@
 
 openapi:
   schema:
-    version: "1.0.9"
+    version: "1.0.10"
 
   python:
-    version: "1.0.9.dev0"
+    version: "1.0.10.dev0"
 
   spring:
-    version: "1.0.9-SNAPSHOT"
+    version: "1.0.10-SNAPSHOT"
 
 broker:
-  version: "1.0.9-SNAPSHOT"
+  version: "1.0.10-SNAPSHOT"
 

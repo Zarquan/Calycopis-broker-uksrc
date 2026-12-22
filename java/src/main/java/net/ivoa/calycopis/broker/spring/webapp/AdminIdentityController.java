@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "timestamp": "2026-12-22T11:10:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 15,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -48,6 +58,8 @@ import org.springframework.web.bind.annotation.RestController;
 import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntityFactory;
+import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
+import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
 
 /**
  * Admin endpoint for managing user identities.
@@ -80,15 +92,17 @@ public class AdminIdentityController
 
         if (username == null || username.isBlank())
             {
-            return ResponseEntity.badRequest().body(
-                Map.of("error", "username is required")
+            throw new BrokerProblemException(
+                ProblemType.INVALID_IDENTITY,
+                "A username is required."
                 );
             }
 
         if (password == null || password.isBlank())
             {
-            return ResponseEntity.badRequest().body(
-                Map.of("error", "password is required")
+            throw new BrokerProblemException(
+                ProblemType.INVALID_IDENTITY,
+                "A password is required."
                 );
             }
 
@@ -96,12 +110,9 @@ public class AdminIdentityController
         if (existing.isPresent())
             {
             log.debug("Identity already exists for username [{}]", username);
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(
-                Map.of(
-                    "error", "username already exists",
-                    "uuid", existing.get().getUuid().toString(),
-                    "username", username
-                    )
+            throw new BrokerProblemException(
+                ProblemType.IDENTITY_NAME_IN_USE,
+                "An identity with username [" + username + "] already exists."
                 );
             }
 

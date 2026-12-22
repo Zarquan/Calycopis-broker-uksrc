@@ -428,6 +428,16 @@
         "value": 10,
         "units": "%"
         }
+      },
+      {
+      "timestamp": "2026-12-22T11:10:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 5,
+        "units": "%"
+        }
       }]
 -->
 
@@ -529,8 +539,7 @@ following endpoints:
    * Responses:
      * 303 See Other with a Location header pointing to the created execution session.
      * 200 OK with AbstractExecutionSession.
-     * 400 Bad Request with AbstractExecutionSession describing why the request was rejected.
-     * Optional 400 with an RFC 9457 ProblemDetails body when `calycopis.broker.errors.direct-execution-problem-details` is enabled.
+     * 400 Bad Request with an RFC 9457 ProblemDetails body (`urn:ivoa:calycopis:error:execution-rejected`) carrying the failed session's `meta.messages` as the `messages` extension.
    * Skips the offer process: executes the request directly and returns the session.
  * `GET /offersets/{uuid}` (OfferSetSelect)
    * Path param uuid with uuid format.
@@ -547,6 +556,7 @@ following endpoints:
    * Pattern: "patch by update-command" rather than JSON Patch – the kind of update and path decide what to change.
  * `POST /admin/identities` (AdminIdentityController)
    * Creates an admin identity, returning JSON (content-type application/json).
+   * A missing username or password is `400` `urn:ivoa:calycopis:error:invalid-identity`; a username already in use is `409` `urn:ivoa:calycopis:error:identity-name-in-use`. Both errors are RFC 9457 problem details documents.
    * Part of the local authentication support.
  * `POST /admin/pools/compute` (AdminComputePoolsController)
    * Creates a compute pool from `{"name": ..., "description": ...}`, returning `201`
@@ -804,6 +814,7 @@ following endpoints:
 ### Media types and representation details
 
  * All the endpoints support application/json, application/xml, and application/yaml.
+ * Error responses are always RFC 9457 `application/problem+json` problem details documents, including when the request asks for XML or YAML.
  * URI formats
    * Many fields (kind, url, ivoid) use format: uri, aligning with general web semantics and IVOA identifiers.
 
@@ -814,7 +825,7 @@ following endpoints:
  * The Execution Broker API is defined in `${TREBULA_CODE}/schema/v1.0/execution-broker.yaml`.
 
  * The Calycopis-broker project depends on the `net.ivoa.calycopis:calycopis-openapi-spring` package, which contains Spring Boot classes generated from the schema.
- * The version is taken from the `openapi.spring.version` property of `config.yaml` (currently `1.0.9-SNAPSHOT`) and passed to Maven through the `CALYCOPIS_OPENAPI_SPRING_VERSION` environment variable (see [Version management](#version-management)).
+ * The version is taken from the `openapi.spring.version` property of `config.yaml` (currently `1.0.10-SNAPSHOT`) and passed to Maven through the `CALYCOPIS_OPENAPI_SPRING_VERSION` environment variable (see [Version management](#version-management)).
  * The Maven project for the `calycopis-openapi-spring` package is available at `${TREBULA_CODE}/codegen/java/spring`.
  * The source code for the generated Spring Boot classes is available at `${TREBULA_CODE}/codegen/java/spring/target/generated-sources/openapi`.
 
@@ -1348,10 +1359,10 @@ GH_SECRET_FILE=/run/secrets/dsh-github-token-uksrc \
 ## Version management
 
  * All versions are defined in `config.yaml`:
-   * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.9`).
-   * `openapi.spring.version` - the generated Spring package version (currently `1.0.9-SNAPSHOT`).
-   * `openapi.python.version` - the generated Python client version (currently `1.0.9.dev0`).
-   * `broker.version` - the broker package version (currently `1.0.9-SNAPSHOT`).
+   * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.10`).
+   * `openapi.spring.version` - the generated Spring package version (currently `1.0.10-SNAPSHOT`).
+   * `openapi.python.version` - the generated Python client version (currently `1.0.10.dev0`).
+   * `broker.version` - the broker package version (currently `1.0.10-SNAPSHOT`).
  * `bin/versions.sh config.yaml` reads the file and exports the corresponding
    environment variables (`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_SCHEMA_VERSION`,
    `CALYCOPIS_OPENAPI_SPRING_VERSION`, `CALYCOPIS_OPENAPI_PYTHON_VERSION`).
@@ -1657,8 +1668,8 @@ Current test files:
 | `test_user_labels_roundtrip.py` | either | Tests the user defined labels round trip through the offer-set API, including rejection of the reserved `calycopis-broker-` prefix. Never accepts an offer, so it works on either platform. |
 | `test_session_expiry.py` | either | State-transition tests (in `tests/python/states/`) that verify the EXPIRED session behaviour: an unaccepted OFFERED session becomes EXPIRED at its expiry time and stays EXPIRED, while REJECTED/ACCEPTED sessions are untouched. Uses direct database access to verify the transitions (see the sub-directory table above). |
 | `test_reservation_window.py` | either | Capacity-1 regression test (in `tests/python/states/`) for the residual part of #158: the next offer's preparation block must not fall inside the previous reservation. Needs a broker started with one enabled pool and one open-ended 1-core, 1-GiB allocation, and skips otherwise. Not run in CI, like the atomicity race test. |
-| `test_problem_details.py` | either | Tests the RFC 9457 problem details responses for 400, 401, 403 and 404 errors: the strict `application/problem+json` media type, the standard problem members, the `messages` extension, and that rejected updates leave the session phase unchanged. |
-| `test_direct_problem_details.py` | mock only | Tests that a rejected direct execution keeps the existing `400` failed-session body with the RFC 9457 flag disabled. The flag-enabled problem body is covered by the Java tests. |
+| `test_problem_details.py` | either | Tests the RFC 9457 problem details responses for 400, 401, 403, 404 and 409 errors: the strict `application/problem+json` media type, the standard problem members, the `messages` extension, the admin identity error types, and that rejected updates leave the session phase unchanged. |
+| `test_direct_problem_details.py` | mock only | Tests that a rejected direct execution returns an `execution-rejected` problem details document with the failed session's `messages`. |
 
 Tests that accept an offer, or start a direct execution, must not begin a
 completion timeout or a wall-clock measurement until the session reaches

@@ -158,6 +158,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "timestamp": "2026-12-22T11:10:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }]
 #
 
@@ -591,8 +601,12 @@ def _seed_user(username, password, admin_username, admin_password):
             return body.get("uuid")
     except urllib.error.HTTPError as e:
         if e.code == 409:
-            body = json.loads(e.read().decode("utf-8"))
-            return body.get("uuid")
+            # The identity already exists. The broker returns an RFC 9457
+            # problem details body without the existing UUID, so there is
+            # nothing to return. The random test usernames make this path
+            # very unlikely.
+            e.read()
+            return None
         raise RuntimeError(
             f"Failed to seed user '{username}': HTTP {e.code} "
             f"- request {url} - {e.read().decode('utf-8', errors='replace')}"

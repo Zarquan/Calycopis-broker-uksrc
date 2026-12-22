@@ -28,17 +28,26 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "timestamp": "2026-12-22T11:10:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 100,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
 
 """
-Tests for the default direct execution 400 response.
+Tests for the rejected direct execution problem response.
 
-The RFC 9457 direct-execution mode is opt-in. With the flag disabled,
-a rejected direct execution keeps the existing AbstractExecutionSession
-body. This test uses a mock-only validation rule so the request is
-rejected by the mock platform.
+The /direct endpoint returns an RFC 9457 problem details document for every
+rejection. The mock platform's excluded-port validator gives a deterministic
+rejection without needing a real container.
 
 Requires the mock platform.
 """
@@ -60,6 +69,9 @@ from calycopis_openapi_client.wrappers import DockerContainer
 
 
 BROKER_URL = None
+
+PROBLEM_TYPE = "application/problem+json"
+EXECUTION_REJECTED = "urn:ivoa:calycopis:error:execution-rejected"
 
 
 @pytest.fixture(autouse=True)
@@ -115,22 +127,34 @@ def _post_direct(username: str, password: str, request: ExecutionRequest):
         return error.code, error.headers, error.read().decode("utf-8")
 
 
-def test_rejected_direct_execution_keeps_session_body(alice_creds):
-    """The default rejected direct execution returns the failed session."""
+def test_rejected_direct_execution_returns_problem(alice_creds):
+    """A rejected direct execution returns an execution-rejected problem."""
     status, headers, body = _post_direct(
         alice_creds["username"],
         alice_creds["password"],
         _make_rejected_request(),
     )
     assert status == 400, f"Expected HTTP 400, got {status}"
-    assert headers.get_content_type() == "application/json", (
-        f"Expected the failed session body, got {headers.get('Content-Type')}"
+    assert headers.get_content_type() == PROBLEM_TYPE, (
+        f"Expected {PROBLEM_TYPE}, got {headers.get('Content-Type')}"
     )
     data = json.loads(body)
-    assert "meta" in data, "The failed session must include its metadata"
-    assert data["meta"].get("messages"), (
-        "The failed session must explain why the request was rejected"
+    assert data["type"] == EXECUTION_REJECTED, (
+        f"Expected {EXECUTION_REJECTED}, got {data.get('type')}"
     )
-    assert "type" not in data, (
-        "The default direct response must not be a problem details document"
+    assert data["status"] == 400, (
+        f"Expected problem status 400, got {data.get('status')}"
+    )
+    assert data["title"] == "Execution request rejected", (
+        f"Unexpected problem title: {data.get('title')}"
+    )
+    assert data["instance"] == "/direct", (
+        f"Unexpected problem instance: {data.get('instance')}"
+    )
+    assert data.get("detail"), "The problem must explain why the request was rejected"
+    assert data.get("messages"), (
+        "The problem must carry the failed session messages"
+    )
+    assert "meta" not in data, (
+        "The rejected direct response must not be the old failed-session body"
     )

@@ -28,6 +28,16 @@
         "value": 100,
         "units": "%"
         }
+      },
+      {
+      "timestamp": "2026-12-22T11:10:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 10,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -39,6 +49,14 @@ Issue: [uksrc/Calycopis-broker#90](https://github.com/uksrc/Calycopis-broker/iss
 Parent: [uksrc/Calycopis-broker#89](https://github.com/uksrc/Calycopis-broker/issues/89)
 External: Jira TRD-109 (linked from the issue)
 Prototype: `Calycopis-broker` and `Calycopis-openapi`, branch `20261020-zrq-rfc9457-errors`
+
+> **Follow-up (2026-12-22).** The evaluation flag described in this report has
+> been removed. The broker now always returns an RFC 9457
+> `execution-rejected` problem document for a rejected direct execution, and
+> every broker endpoint returns problem details for its errors. See
+> [uksrc/Calycopis-broker#250](https://github.com/uksrc/Calycopis-broker/issues/250).
+> The evaluation history below is retained, and the sections that describe the
+> final behaviour have been updated.
 
 ## 1. Summary and recommendation
 
@@ -64,9 +82,10 @@ The recommendation to the IVOA is:
    three formats as normal responses, that needs an explicit profile decision
    and extra implementation work (see section 6.2).
 4. **Keep domain results separate from protocol errors.** An offer set with
-   `result: NO` and a failed direct execution are domain outcomes, not HTTP
-   protocol failures. The prototype keeps the direct `400` failed-session body
-   by default and makes the RFC 9457 form opt-in.
+   `result: NO` is a successful HTTP response carrying a domain result. A
+   rejected direct execution is reported as an RFC 9457 `execution-rejected`
+   problem, so the failure carries a machine-readable type and the failed
+   session's diagnostics in `messages`.
 5. **Use extension members for IVOA diagnostics.** The `messages` member is a
    natural extension for the existing `MessageItem` model. The prototype
    implements it and shows it in the examples.
@@ -181,19 +200,15 @@ as an open question rather than pretending the strict choice is the only one.
 ### 5.3 Domain failures versus protocol errors
 
 An offer set with `result: NO` is a successful HTTP response carrying a domain
-result. A direct execution that is rejected is also a domain outcome, and the
-schema deliberately documents its `400` body as a failed execution session. The
-prototype keeps that distinction:
+result. A direct execution that is rejected is reported as a protocol error.
+The broker keeps the two cases distinct:
 
 - Protocol and validation errors use RFC 9457.
-- The direct-execution failure keeps its `AbstractExecutionSession` body by
-  default.
-- The flag
-  `calycopis.broker.errors.direct-execution-problem-details` switches the direct
-  failure to an RFC 9457 `execution-rejected` document for the evaluation.
+- A rejected direct execution returns an RFC 9457 `execution-rejected` problem
+  document. This was the opt-in evaluation form; the flag has been removed and
+  the problem form is now the only form.
 
-The two forms were implemented and tested so the IVOA can compare them. The
-problem form carries the failed session's `meta.messages` as the `messages`
+The problem form carries the failed session's `meta.messages` as the `messages`
 extension and does not duplicate the session body.
 
 ### 5.4 Status codes and problem types
@@ -203,7 +218,7 @@ The prototype uses these mappings:
 | Condition | Status | Type |
 |---|---|---|
 | Invalid update type, path, value, or transition | `400` | `urn:ivoa:calycopis:error:invalid-update` |
-| Rejected direct execution, flag enabled | `400` | `urn:ivoa:calycopis:error:execution-rejected` |
+| Rejected direct execution | `400` | `urn:ivoa:calycopis:error:execution-rejected` |
 | Unknown session, including Docker connectors | `404` | `urn:ivoa:calycopis:error:session-not-found` |
 | Unknown offer set | `404` | `urn:ivoa:calycopis:error:offerset-not-found` |
 | Foreign session update | `403` | `urn:ivoa:calycopis:error:access-denied` |
@@ -221,7 +236,7 @@ acceptable for such errors or whether every error must have a registered type.
 
 The schema's `ProblemDetails` has an optional `messages` extension member, an
 array of the existing `MessageItem` model. It is populated for invalid updates
-and for the opt-in direct rejection. This gives clients structured diagnostics
+and for direct rejections. This gives clients structured diagnostics
 without parsing `detail`, and it reuses the message vocabulary the broker and
 the schema already have.
 
@@ -276,9 +291,10 @@ keep `IvoaProblemDetails` on the wire after that migration as well.
 
 The error status codes are unchanged. The 404/403 bodies change from empty to a
 problem document, which is additive for clients that only look at the status.
-The direct `400` body is unchanged unless the evaluation flag is enabled. The
-schema and package versions move from `1.0.8` to `1.0.9`, which is an additive
-minor change.
+The direct `400` body changes from the failed-session body to a problem details
+document, which is a breaking change for clients that parsed the old body; the
+diagnostics remain available in `messages`. The schema and package versions move
+from `1.0.9` to `1.0.10`.
 
 The one compatibility caveat is the strict media type: a client that only
 accepts XML and treats a non-XML error body as fatal will now receive JSON for an
@@ -295,11 +311,11 @@ error. That is the deliberate prototype choice recorded in section 5.2.
   name;
 - `400`/`403`/`404`/`default` responses using `application/problem+json` on the
   affected paths;
-- both the failed-session and the problem content types on the `/direct` `400`
-  response, with a description of the evaluation flag.
+- only the problem content type on the `/direct` `400` response, with an
+  `execution-rejected` description.
 
-The schema and package versions are `1.0.9`, `1.0.9-SNAPSHOT`, and
-`1.0.9.dev0`.
+The schema and package versions are `1.0.10`, `1.0.10-SNAPSHOT`, and
+`1.0.10.dev0`.
 
 ### 6.2 Broker
 
@@ -314,9 +330,14 @@ The broker adds:
 - a `BrokerProblemException` for the delegates and controllers;
 - Spring Security entry point and access-denied handlers so `401`/`403` use the
   same body;
-- the direct-execution flag and its settings binding;
-- the `calycopis.broker.errors` configuration block, defaulting the flag to
-  `false`.
+- the direct execution rejection on the same `BrokerProblemException` path, with
+  the `execution-rejected` type and the failed session's `messages`;
+- two admin identity problem types (`invalid-identity` and
+  `identity-name-in-use`) so the admin endpoint's `400`/`409` errors are problem
+  documents too.
+
+The evaluation-only `ErrorResponseSettings` bean and the
+`calycopis.broker.errors` configuration block have been removed.
 
 The update handler now validates before mutating. The regression risk in the
 offer-accept loop (rejecting sibling sessions) was handled by only rejecting
@@ -331,11 +352,12 @@ these guards, the documented `400` failed-session body produced a `500`.
 
 ### 6.3 Tests
 
-The Java tests cover the advice, the invalid-update exception paths, both
-direct-response modes, and the settings binding. The Python tests cover the raw
-HTTP responses for 400/401/403/404, the strict media type, the `messages`
-extension, the unchanged session after a rejected update, and the default direct
-body on the mock platform.
+The Java tests cover the advice, the invalid-update exception paths, the direct
+rejection problem response, the admin identity problem responses, and the
+unexpected-exception masking. The Python tests cover the raw HTTP responses for
+400/401/403/404/409, the strict media type, the `messages` extension, the
+unchanged session after a rejected update, and the direct rejection problem
+response on the mock platform.
 
 ## 7. Example exchanges
 
@@ -397,22 +419,22 @@ The `messages` member is the IVOA extension; the standard members are unchanged.
 
 ## 8. Test results
 
-- Java unit tests: 46 tests, 0 failures, 0 errors. The new tests are
-  `ProblemDetailsAdviceTest`, `InvalidExecutionSessionUpdateExceptionTest`,
-  `DirectApiDelegateImplTest`, and `ErrorResponseSettingsImplTest`.
-- OpenAPI schema, Java Spring package, Java client, and Python client builds:
-  successful; `IvoaProblemDetails` is generated and the generated controller
-  `produces` list includes `application/problem+json`.
+- Java unit tests: 217 tests, 0 failures, 0 errors. The tests changed or added
+  for this work are `ProblemDetailsAdviceTest`, `DirectApiDelegateImplTest`,
+  `AdminIdentityControllerTest` and `InvalidExecutionSessionUpdateExceptionTest`;
+  the evaluation-only `ErrorResponseSettingsImplTest` was removed.
+- OpenAPI schema, Java Spring package and Python client builds: successful;
+  `IvoaProblemDetails` is generated, the generated `/direct` `400` response maps
+  to `ProblemDetails`, and the generated controller `produces` list includes
+  `application/problem+json`.
 - Python integration tests, against a broker running the `mock` profile with
-  PostgreSQL:
-  - `tests/python/any`: 47 passed, including the 11 new problem details tests.
-  - `tests/python/mock/test_direct_problem_details.py`: 1 passed.
-  - `tests/python/mock/test_mock_validators.py`, `test_mock_direct_execution.py`,
-    and `test_direct_problem_details.py`: 46 passed, 1 failed. The failure is a
-    pre-existing mock `JupyterNotebook` validation case whose offer-set parser
-    path returns a null executable result; this work does not touch that path.
-- The full `any` suite covers the new tests alongside the existing identity,
-  labels, offer-set, start-window, costs, and profiling tests.
+  PostgreSQL in a Podman pod:
+  - `tests/python/any` and `tests/python/mock`: 226 passed in 268 seconds,
+    including the 14 problem details tests in `test_problem_details.py` and the
+    direct rejection test in `test_direct_problem_details.py`.
+  - No failures. The suite covers the strict media type, the standard problem
+    members, the `messages` extension, the admin identity problem types, and
+    the unchanged session after a rejected update.
 
 ## 9. Recommendation to the IVOA
 
@@ -425,8 +447,8 @@ The `messages` member is the IVOA extension; the standard members are unchanged.
    not a substitute for that decision.
 4. Recommend the `messages` extension for structured diagnostics, reusing the
    existing `MessageItem` model.
-5. Keep domain outcomes (`result: NO`, failed execution session) separate from
-   protocol errors, and document the distinction.
+5. Keep `result: NO` as a domain outcome, and report a rejected direct
+   execution as an `execution-rejected` problem, documenting the distinction.
 6. Require the security and privacy rules in section 5.6.
 
 ## 10. Open questions for the IVOA
@@ -437,9 +459,11 @@ The `messages` member is the IVOA extension; the standard members are unchanged.
   root elements should they use?
 - Should the `messages` member be part of the standard error model or a
   Calycopis extension?
-- Should a rejected direct execution be a problem document or a domain result?
-  The prototype supports both for comparison.
 - Who owns the problem type registry, and how are new types added?
+
+The direct-execution question is resolved for the Calycopis broker: a rejected
+direct execution is an RFC 9457 `execution-rejected` problem document. The IVOA
+may still decide whether that should be the profile-wide rule.
 
 ## 11. Draft report to the IVOA
 
@@ -461,8 +485,8 @@ The prototype:
   offer sets, ownership failures, authentication and authorisation failures,
   malformed requests, and unexpected exceptions;
 - adds a `messages` extension reusing the existing `MessageItem` model;
-- keeps the existing domain outcomes separate, including the failed direct
-  execution body, with an opt-in RFC 9457 form for comparison;
+- returns an `execution-rejected` problem document for a rejected direct
+  execution, carrying the failed session's messages;
 - has Java and Python tests for the error paths.
 
 The evaluation and examples are in the Calycopis-broker report
@@ -476,7 +500,8 @@ Questions for the IVOA:
 3. Should errors follow the normal JSON/XML/YAML content negotiation, or is
    `application/problem+json` the required error type?
 4. Should the `messages` extension be part of the standard error model?
-5. Should a rejected direct execution be a problem document or a domain result?
+5. Should errors follow the normal JSON/XML/YAML content negotiation, or is
+   `application/problem+json` the required error type?
 
 The prototype is deliberately strict: it returns `application/problem+json`
 even when the request asks for XML or YAML. The report records the negotiated

@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "timestamp": "2026-12-22T11:10:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 20,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -52,6 +62,7 @@ import uuid
 
 import pytest
 
+from calycopis_conftest import admin_credentials
 from calycopis_openapi_client.models import SimpleExecutionSessionPhase
 from calycopis_openapi_client.models.component_metadata import ComponentMetadata
 from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
@@ -281,6 +292,87 @@ class TestProblemDetails:
             403,
             "urn:ivoa:calycopis:error:access-denied",
             "/admin/identities",
+        )
+
+    def test_missing_identity_username_returns_problem(self):
+        """A missing identity username returns an invalid-identity problem."""
+        username, password = admin_credentials()
+        status, headers, body = _request(
+            "POST",
+            "/admin/identities",
+            username=username,
+            password=password,
+            data={"password": "not-a-real-password"},
+            accept="application/json",
+        )
+        data = _assert_problem(
+            status,
+            headers,
+            body,
+            400,
+            "urn:ivoa:calycopis:error:invalid-identity",
+            "/admin/identities",
+        )
+        assert "username" in data.get("detail", ""), (
+            "The problem detail must explain that the username is required"
+        )
+
+    def test_missing_identity_password_returns_problem(self):
+        """A missing identity password returns an invalid-identity problem."""
+        username, password = admin_credentials()
+        status, headers, body = _request(
+            "POST",
+            "/admin/identities",
+            username=username,
+            password=password,
+            data={"username": f"problem-identity-{uuid.uuid4().hex[:8]}"},
+            accept="application/json",
+        )
+        data = _assert_problem(
+            status,
+            headers,
+            body,
+            400,
+            "urn:ivoa:calycopis:error:invalid-identity",
+            "/admin/identities",
+        )
+        assert "password" in data.get("detail", ""), (
+            "The problem detail must explain that the password is required"
+        )
+
+    def test_duplicate_identity_returns_problem(self):
+        """A duplicate identity returns an identity-name-in-use problem."""
+        username, password = admin_credentials()
+        identity = f"problem-identity-{uuid.uuid4().hex[:8]}"
+        status, headers, body = _request(
+            "POST",
+            "/admin/identities",
+            username=username,
+            password=password,
+            data={"username": identity, "password": "not-a-real-password"},
+            accept="application/json",
+        )
+        assert status == 201, (
+            f"Expected the first identity creation to succeed, got {status}: {body}"
+        )
+        status, headers, body = _request(
+            "POST",
+            "/admin/identities",
+            username=username,
+            password=password,
+            data={"username": identity, "password": "not-a-real-password"},
+            accept="application/json",
+        )
+        data = _assert_problem(
+            status,
+            headers,
+            body,
+            409,
+            "urn:ivoa:calycopis:error:identity-name-in-use",
+            "/admin/identities",
+        )
+        assert identity in data.get("detail", ""), (
+            "The problem detail must name the duplicate identity"
         )
 
     def test_foreign_session_update_returns_problem(self, alice_client, bob_creds):
