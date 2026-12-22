@@ -27,7 +27,7 @@ todos:
     status: completed
   - id: "commit"
     content: "Present the diff and commit message for approval; do not commit until approved"
-    status: pending
+    status: completed
 isProject: true
 ---
 # Plan: Storage pool Prometheus metrics and Grafana capacity panels
@@ -202,15 +202,16 @@ reserved and available storage bytes and the `storage_class` label. The existing
 
 status: implemented
 details: Implemented on branch
-  `20261222-zrq-storage-pool-prometheus-metrics` from `bca70c9a`. The Java suite
-  passes with 214 tests and 0 failures. A mock-profile broker was built and run
-  from source in the development pod, and the Python `any mock` suite passes
-  with 223 tests, including the compute and storage actuator metrics tests. A
-  docker-profile broker was deployed in a separate pod with PostgreSQL,
-  Prometheus and Grafana; the Python `test_docker_stress.py` suite completed
-  100/100 sessions with no failures. The storage gauge was confirmed on
-  `/actuator/prometheus`, and the dashboard JSON, YAML templates, Python
-  syntax and diff checks pass. Commit and pull request follow.
+  `20261222-zrq-storage-pool-prometheus-metrics` from `bca70c9a`, merged in
+  [PR #265](https://github.com/uksrc/Calycopis-broker/pull/265) at `4ad33f68`.
+  The Java suite passes with 214 tests and 0 failures. A mock-profile broker was
+  built and run from source in the development pod, and the Python `any mock`
+  suite passes with 223 tests, including the compute and storage actuator
+  metrics tests. A docker-profile broker was deployed in a separate pod with
+  PostgreSQL, Prometheus and Grafana; the Python `test_docker_stress.py` suite
+  completed 100/100 sessions with no failures. The storage gauge was confirmed
+  on `/actuator/prometheus`, and the dashboard JSON, YAML templates, Python
+  syntax and diff checks pass.
 
 ## AIMetrics
 
@@ -223,6 +224,16 @@ AIMetrics: [
     "model": "deepseek-v4.1-flash-1017",
     "contribution": {
       "value": 100,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-22T10:42:59",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 5,
       "units": "%"
       }
     }
