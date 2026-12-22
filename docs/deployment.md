@@ -238,6 +238,16 @@
         "value": 1,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-22T06:24:04/2026-12-22T08:00:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 15,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -938,7 +948,7 @@ development container: removing that container removes the volumes too, so a
 full clean start means re-running the whole setup (configuration files,
 database, and test data).
 
-## Compute pool metrics and dashboard
+## Resource pool metrics and dashboard
 
 The pod deployment starts two monitoring containers alongside the broker and
 database:
@@ -957,12 +967,14 @@ named volumes for their data (`calycopis-prometheus-data`,
 ### Metric contract
 
 The broker registers two gauges per compute pool, with `pool`, `pool_uuid` and
-`state` labels. `state` is one of `allocated`, `reserved` or `available`.
+`state` labels, and one gauge per storage pool, with the same labels plus
+`storage_class`. `state` is one of `allocated`, `reserved` or `available`.
 
 | Metric | Unit | Meaning |
 |---|---|---|
 | `calycopis_compute_pool_cores` | cores | Cores in the named state. |
 | `calycopis_compute_pool_memory_bytes` | bytes | Memory in the named state. |
+| `calycopis_storage_pool_bytes` | bytes | Storage capacity in the named state. |
 
 The values are evaluated against the 60-second booking block containing the
 refresh instant:
@@ -974,11 +986,18 @@ refresh instant:
  * available is allocated minus reserved, and is not clamped. A negative value
    exposes an over-committed pool.
 
-Internal allocation and reservation memory is in GiB; the publisher converts it
-to bytes with `1_073_741_824`. The broker refreshes the gauges every 15 seconds
-by default (`calycopis.broker.metrics.pool-refresh-milliseconds`), and Prometheus
-scrapes every 15 seconds. The refresh interval can be changed in
-`application.yaml` or through the optional `/etc/calycopis/metrics.yaml` import.
+The storage gauge uses the same rules: allocated is the sum of the pool's
+allocation sizes covering the block, reserved is the sum of
+`maxofferedsize` (or `maxrequestedsize` when no offer was stored) over live
+storage reservations, and available is allocated minus reserved. Storage
+sizes are stored in GiB and exposed in bytes.
+
+Internal allocation and reservation sizes are in GiB; the publishers convert
+memory and storage to bytes with `1_073_741_824`. The broker refreshes the
+gauges every 15 seconds by default
+(`calycopis.broker.metrics.pool-refresh-milliseconds`), and Prometheus scrapes
+every 15 seconds. The refresh interval can be changed in `application.yaml` or
+through the optional `/etc/calycopis/metrics.yaml` import.
 
 ### Configuration and starting
 
@@ -1024,7 +1043,7 @@ After `bin/deploy-broker.sh`:
 # The broker endpoint is scrapeable.
 curl --silent --show-error --fail \
     "http://localhost:8082/actuator/prometheus" \
-    | grep calycopis_compute_pool
+    | grep -E "calycopis_(compute|storage)_pool"
 
 # Prometheus sees the broker target as up.
 curl --silent --show-error --fail \
@@ -1036,13 +1055,17 @@ curl --silent --show-error --fail \
 ```
 
 Open `http://localhost:3000`, sign in as `admin` with the generated password,
-and select the `Calycopis compute pools` dashboard. It has eight panels:
+and select the `Calycopis resource pools` dashboard. It has fourteen panels:
 allocated, reserved and available cores, then allocated, reserved and available
-memory, then a full-width panel overlaying allocated and reserved cores, and
-another overlaying allocated and reserved memory. Memory panels display GiB;
-the underlying metrics remain bytes. The `pool` template variable filters the
-series and defaults to all pools. The dashboard refreshes every 30 seconds and
-defaults to the last six hours.
+memory, then a full-width panel overlaying allocated and reserved cores and
+another overlaying allocated and reserved memory. The four storage panels show
+allocated, reserved and available storage and an allocated-vs-reserved overlay.
+The final two panels overlay the percentage used and available for every
+compute pool and every storage pool. Memory and storage panels display GiB; the
+underlying metrics remain bytes. The `pool` template variable filters the
+compute series and the `storage_pool` variable filters the storage series; both
+default to all pools. The dashboard refreshes every 30 seconds and defaults to
+the last six hours.
 
 The dashboard JSON is provisioned from
 `docker/monitoring/grafana/dashboards/calycopis-compute-pools.json`; the provider

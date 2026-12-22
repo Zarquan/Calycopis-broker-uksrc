@@ -1,15 +1,16 @@
 {
   "uid": "calycopis-compute-pools",
-  "title": "Calycopis compute pools",
-  "description": "Allocated, reserved and available compute resources in each Calycopis compute pool.",
+  "title": "Calycopis resource pools",
+  "description": "Allocated, reserved and available compute and storage resources in each Calycopis resource pool.",
   "tags": [
     "calycopis",
     "compute",
+    "storage",
     "pools"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "refresh": "30s",
   "time": {
     "from": "now-6h",
@@ -30,6 +31,30 @@
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
         "definition": "label_values(calycopis_compute_pool_cores, pool)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "storage_pool",
+        "label": "Storage pool",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "calycopis-prometheus"
+        },
+        "query": {
+          "query": "label_values(calycopis_storage_pool_bytes, pool)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(calycopis_storage_pool_bytes, pool)",
         "refresh": 2,
         "sort": 1,
         "includeAll": true,
@@ -481,6 +506,366 @@
         "defaults": {
           "unit": "gbytes",
           "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Allocated storage (GiB)",
+      "description": "Storage supplied by the pool's allocations in each 60-second block. The underlying metric remains bytes; the panel query converts it to GiB.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"allocated\", pool=~\"$storage_pool\"})) / 1073741824",
+          "legendFormat": "{{pool}} ({{storage_class}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "gbytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Reserved storage (GiB)",
+      "description": "Storage held by live storage reservations in each 60-second block. The underlying metric remains bytes; the panel query converts it to GiB.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"reserved\", pool=~\"$storage_pool\"})) / 1073741824",
+          "legendFormat": "{{pool}} ({{storage_class}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "gbytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Available storage (GiB)",
+      "description": "Allocated storage minus reserved storage. A negative value shows an over-committed pool. The underlying metric remains bytes; the panel query converts it to GiB.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"available\", pool=~\"$storage_pool\"})) / 1073741824",
+          "legendFormat": "{{pool}} ({{storage_class}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "gbytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Allocated vs reserved storage (GiB)",
+      "description": "Allocated storage and reserved storage for each pool in the same 60-second block. The underlying metrics remain bytes; the panel queries convert them to GiB.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 56
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"allocated\", pool=~\"$storage_pool\"})) / 1073741824",
+          "legendFormat": "{{pool}} ({{storage_class}}) allocated",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "(sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"reserved\", pool=~\"$storage_pool\"})) / 1073741824",
+          "legendFormat": "{{pool}} ({{storage_class}}) reserved",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "gbytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Compute pool capacity used vs available (%)",
+      "description": "Percentage of allocated cores reserved and available for each compute pool in the same 60-second block. Percentages use allocated cores as the denominator.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by (pool) (calycopis_compute_pool_cores{state=\"reserved\", pool=~\"$pool\"}) / (sum by (pool) (calycopis_compute_pool_cores{state=\"allocated\", pool=~\"$pool\"}) > 0)",
+          "legendFormat": "{{pool}} used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "100 * sum by (pool) (calycopis_compute_pool_cores{state=\"available\", pool=~\"$pool\"}) / (sum by (pool) (calycopis_compute_pool_cores{state=\"allocated\", pool=~\"$pool\"}) > 0)",
+          "legendFormat": "{{pool}} available",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Storage pool capacity used vs available (%)",
+      "description": "Percentage of allocated storage reserved and available for each storage pool in the same 60-second block. Percentages use allocated bytes as the denominator.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 72
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "calycopis-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"reserved\", pool=~\"$storage_pool\"}) / (sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"allocated\", pool=~\"$storage_pool\"}) > 0)",
+          "legendFormat": "{{pool}} ({{storage_class}}) used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "100 * sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"available\", pool=~\"$storage_pool\"}) / (sum by (pool, storage_class) (calycopis_storage_pool_bytes{state=\"allocated\", pool=~\"$storage_pool\"}) > 0)",
+          "legendFormat": "{{pool}} ({{storage_class}}) available",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "calycopis-prometheus"
+          },
+          "editorMode": "code",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
           "custom": {
             "drawStyle": "line",
             "lineInterpolation": "linear",

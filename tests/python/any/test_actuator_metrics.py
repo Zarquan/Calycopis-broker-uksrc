@@ -28,15 +28,25 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-22T06:24:04/2026-12-22T08:00:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 20,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
 #
 
 """
-Integration tests for the Prometheus compute pool metrics.
+Integration tests for the Prometheus compute and storage pool metrics.
 
-The broker exposes the metrics on the actuator Prometheus endpoint. The test
+The broker exposes the metrics on the actuator Prometheus endpoint. Each test
 creates an isolated pool with a known allocation, waits for the metrics refresh,
 and checks the allocated, reserved and available values for that pool.
 
@@ -57,10 +67,12 @@ import pytest
 from calycopis_conftest import admin_request
 
 POOLS_PATH = "/admin/pools/compute"
+STORAGE_POOLS_PATH = "/admin/pools/storage"
 METRICS_PATH = "/actuator/prometheus"
 
 CORES_METRIC = "calycopis_compute_pool_cores"
 MEMORY_METRIC = "calycopis_compute_pool_memory_bytes"
+STORAGE_METRIC = "calycopis_storage_pool_bytes"
 
 BYTES_PER_GIB = 1_073_741_824
 
@@ -155,6 +167,39 @@ def _create_allocation(pool_uuid, cores, memory_gib):
     )
 
 
+def _create_storage_pool():
+    """Create an isolated storage pool and return its name and identifier."""
+    name = "storage-metrics-pool-" + uuid.uuid4().hex[:12]
+    status, body = admin_request(
+        "POST",
+        STORAGE_POOLS_PATH,
+        {
+            "name": name,
+            "description": "A storage pool for Prometheus metrics tests.",
+            "storageClass": "VOLUME"
+        }
+    )
+    assert status == 201, f"Expected 201 Created, got {status}: {body}"
+    return name, json.loads(body)["uuid"]
+
+
+def _create_storage_allocation(pool_uuid, size_gib):
+    """Create a storage allocation covering the current time."""
+    now = datetime.now(timezone.utc)
+    status, body = admin_request(
+        "POST",
+        f"{STORAGE_POOLS_PATH}/{pool_uuid}/allocations",
+        {
+            "size": size_gib,
+            "start": (now - timedelta(hours=1)).isoformat(),
+            "end": (now + timedelta(hours=1)).isoformat()
+        }
+    )
+    assert status in (200, 201, 303), (
+        f"Expected a storage allocation, got {status}: {body}"
+    )
+
+
 def test_prometheus_compute_pool_metrics(broker_url):
     """The endpoint must expose allocated, reserved and available values."""
     pool_name, pool_uuid = _create_pool()
@@ -233,3 +278,77 @@ def test_prometheus_compute_pool_metrics(broker_url):
         pool_name,
         "available"
     ) == 3 * BYTES_PER_GIB
+
+
+def test_prometheus_storage_pool_metrics(broker_url):
+    """The endpoint must expose storage allocated, reserved and available values."""
+    pool_name, pool_uuid = _create_storage_pool()
+    _create_storage_allocation(
+        pool_uuid,
+        size_gib=5
+    )
+
+    deadline = time.monotonic() + 45
+    last_text = ""
+    samples = []
+
+    while time.monotonic() < deadline:
+        content_type, last_text = _get_metrics(broker_url)
+        assert content_type == "text/plain", (
+            f"Expected text/plain from the Prometheus endpoint, got {content_type}"
+        )
+
+        samples = _parse_samples(last_text)
+        allocated_storage = _metric_value(
+            samples,
+            STORAGE_METRIC,
+            pool_name,
+            "allocated"
+        )
+        available_storage = _metric_value(
+            samples,
+            STORAGE_METRIC,
+            pool_name,
+            "available"
+        )
+        if (
+            allocated_storage == 5 * BYTES_PER_GIB
+            and available_storage == 5 * BYTES_PER_GIB
+        ):
+            break
+
+        time.sleep(2)
+    else:
+        pytest.fail(
+            "The storage pool metrics did not appear within 45 seconds. "
+            f"Last metrics tail:\n{last_text[-2000:]}"
+        )
+
+    assert f"# HELP {STORAGE_METRIC}" in last_text
+    assert f"# TYPE {STORAGE_METRIC} gauge" in last_text
+
+    assert _metric_value(
+        samples,
+        STORAGE_METRIC,
+        pool_name,
+        "reserved"
+    ) == 0.0
+    assert _metric_value(
+        samples,
+        STORAGE_METRIC,
+        pool_name,
+        "available"
+    ) == 5 * BYTES_PER_GIB
+
+    storage_class = None
+    for name, labels, value in samples:
+        if name != STORAGE_METRIC:
+            continue
+        if labels.get("pool") != pool_name:
+            continue
+        if labels.get("state") != "allocated":
+            continue
+        storage_class = labels.get("storage_class")
+        break
+
+    assert storage_class == "VOLUME"
