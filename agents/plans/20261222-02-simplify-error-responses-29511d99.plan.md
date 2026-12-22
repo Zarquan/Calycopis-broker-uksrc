@@ -33,7 +33,7 @@ todos:
     status: completed
   - id: "commit"
     content: "Review the diff, commit with the project tooling and prepare the pull requests"
-    status: in-progress
+    status: completed
 isProject: true
 ---
 # Plan: Simplify error responses
@@ -251,8 +251,12 @@ Success means:
 
 ## Status
 
-status: in-progress
-details: Implementation and verification complete. The Java suite passes with 217 tests, and the Python any/mock suites pass with 226 tests against a mock-profile broker and PostgreSQL in a Podman pod. The diff and commit message await approval before the commit.
+status: implemented
+details: Implemented in commit [`763019d2`](https://github.com/uksrc/Calycopis-broker/commit/763019d2)
+  and merged as [PR #267](https://github.com/uksrc/Calycopis-broker/pull/267) at `e12be692`.
+  The schema change is [uksrc/Calycopis-openapi#44](https://github.com/uksrc/Calycopis-openapi/pull/44),
+  merged at `ce083f6f`. The Java suite passes with 217 tests, and the Python
+  any/mock suites pass with 226 tests. No plan items remain open.
 
 ## AIMetrics
 
@@ -275,6 +279,16 @@ AIMetrics: [
     "model": "deepseek-v4.1-flash-1017",
     "contribution": {
       "value": 5,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-22T12:20:00",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 2,
       "units": "%"
       }
     }
