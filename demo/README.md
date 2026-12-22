@@ -22,7 +22,7 @@ pair:
 ```
 
 Prometheus scrapes each node's own broker, and Grafana provisions the
-`Calycopis compute pools` dashboard against that Prometheus. The monitoring
+`Calycopis resource pools` dashboard against that Prometheus. The monitoring
 containers use their own data and config volumes, so the four nodes do not share
 metric history or dashboards.
 
