@@ -1,7 +1,7 @@
 /*
  * <meta:header>
  *   <meta:licence>
- *     Copyright (C) 2024 University of Manchester.
+ *     Copyright (C) 2026 University of Manchester.
  *
  *     This information is free software: you can redistribute it and/or modify
  *     it under the terms of the GNU General Public License as published by
@@ -18,6 +18,18 @@
  *   </meta:licence>
  * </meta:header>
  *
+ * AIMetrics: [
+ *     {
+ *     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 4,
+ *       "units": "%"
+ *       }
+ *     }
+ *   ]
  *
  */
 
@@ -26,8 +38,8 @@ package net.ivoa.calycopis.broker.engine.entities.data.ivoa;
 import java.net.URI;
 
 import net.ivoa.calycopis.broker.engine.entities.data.AbstractDataResource;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataLinkItem;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaObsCoreItem;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataLinkItem;
+import net.ivoa.calycopis.openapi.spring.model.IvoaObsCoreItem;
 
 /**
  * Public interface for an IVOA DataResource.
@@ -63,7 +75,7 @@ extends AbstractDataResource
         public String  getAccessUrl();
         public String  getAaccessFormat();
         
-        public IvoaIvoaObsCoreItem getIvoaBean();
+        public IvoaObsCoreItem getIvoaBean();
         }
 
     /**
@@ -91,7 +103,7 @@ extends AbstractDataResource
         public String  getLinkAuth();
         public String  getLinkAuthorized();
         
-        public IvoaIvoaDataLinkItem getIvoaBean();
+        public IvoaDataLinkItem getIvoaBean();
         }
 
     /**

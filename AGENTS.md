@@ -438,7 +438,18 @@
         "value": 5,
         "units": "%"
         }
-      }]
+      },
+      {
+      "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 3,
+        "units": "%"
+        }
+      }
+    ]
 -->
 
 # Calycopis - Execution Broker
@@ -513,7 +524,7 @@ This project implements the IVOA Execution Broker service as a Spring Boot web a
 
 ### Main concepts:
 
- * Offer sets: Offers for execution sessions that the broker can provide for a given request (OfferSetRequest → OfferSetResponse).
+ * Offer sets: Offers for execution sessions that the broker can provide for a given request (OfferSetRequest → IvoaOfferSetResponse).
  * Execution sessions: Concrete instance of an execution session.
  * Resources: Executables, compute, storage, volumes, and data resources (S3, Rucio, IVOA, SKAO).
  * Lifecycle: Phases and schedules for components and sessions.
@@ -527,32 +538,32 @@ The API is defined by the OpenAPI schema in the Calycopis-openapi project
 following endpoints:
 
  * `POST /requests` (ExecutionRequest)
-   * Request body: ExecutionRequest in application/json, application/xml, or application/yaml.
+   * Request body: IvoaExecutionRequest in application/json, application/xml, or application/yaml.
    * Responses:
      * 303 See Other with required Location header pointing to /offersets/{uuid}.
-     * 200 OK with OfferSetResponse directly.
+     * 200 OK with IvoaOfferSetResponse directly.
    * Implications:
      * Clients must be prepared for both immediate data (200) and async-style redirect (303) patterns.
      * Good for implementations that might be slow and prefer to hand back a polling URL.
  * `POST /direct` (DirectExecution)
-   * Request body: ExecutionRequest in the same three media types.
+   * Request body: IvoaExecutionRequest in the same three media types.
    * Responses:
      * 303 See Other with a Location header pointing to the created execution session.
-     * 200 OK with AbstractExecutionSession.
-     * 400 Bad Request with an RFC 9457 ProblemDetails body (`urn:ivoa:calycopis:error:execution-rejected`) carrying the failed session's `meta.messages` as the `messages` extension.
+     * 200 OK with IvoaAbstractExecutionSession.
+     * 400 Bad Request with an RFC 9457 IvoaProblemDetails body (`urn:ivoa:calycopis:error:execution-rejected`) carrying the failed session's `meta.messages` as the `messages` extension.
    * Skips the offer process: executes the request directly and returns the session.
  * `GET /offersets/{uuid}` (OfferSetSelect)
    * Path param uuid with uuid format.
-   * Returns OfferSetResponse in the same three media types.
+   * Returns IvoaOfferSetResponse in the same three media types.
    * Represents a stable, queryable resource for a particular offer set.
  * `GET /sessions/{uuid}` (SessionSelect)
    * Retrieves an execution session by UUID.
-   * Response type is AbstractExecutionSession, a oneOf of SimpleExecutionSession and ScheduledExecutionSession.
+   * Response type is IvoaAbstractExecutionSession, a oneOf of IvoaSimpleExecutionSession and IvoaScheduledExecutionSession.
    * Design choice: server returns polymorphic session; clients must look at the kind discriminator.
  * `POST /sessions/{uuid}` (SessionUpdate)
    * Path param uuid is a session identifier.
-   * Request body: AbstractUpdate (discriminated union of specific update types).
-   * Response: AbstractExecutionSession.
+   * Request body: IvoaAbstractUpdate (discriminated union of specific update types).
+   * Response: IvoaAbstractExecutionSession.
    * Pattern: "patch by update-command" rather than JSON Patch – the kind of update and path decide what to change.
  * `POST /admin/identities` (AdminIdentityController)
    * Creates an admin identity, returning JSON (content-type application/json).
@@ -658,7 +669,7 @@ following endpoints:
 ### Data model – core building blocks
 
  * Polymorphism via discriminators
-   * AbstractExecutable → DockerContainer, SingularityContainer, JupyterNotebook (URI kind values as mapping keys).
+   * IvoaAbstractExecutable → IvoaDockerContainer, IvoaSingularityContainer, IvoaJupyterNotebook (URI kind values as mapping keys).
    * AbstractComputeReservation → SimpleComputeReservation. Every reservation
      records the pool its offer came from in a non-null `pool` column on
      `abstractcomputereservations`; the reservation built from an offer copies
@@ -707,64 +718,64 @@ following endpoints:
      pool, class, requested/offered sizes and lifecycle window. Bind capacity is
      accounting-only; a bind-specific pool class can add host-path handling
      later.
-   * AbstractVolumeMount → SimpleVolumeMount.
-   * AbstractDataResource → SimpleDataResource, S3DataResource, RucioDataResource, IvoaDataResource, SkaoDataResource.
-   * AbstractExecutionSession → SimpleExecutionSession, ScheduledExecutionSession.
-   * AbstractOption and AbstractUpdate also use discriminators for option/update variants.
+   * IvoaAbstractVolumeMount → IvoaSimpleVolumeMount.
+   * IvoaAbstractDataResource → IvoaSimpleDataResource, IvoaS3DataResource, IvoaRucioDataResource, IvoaDataResource, SkaoDataResource.
+   * IvoaAbstractExecutionSession → IvoaSimpleExecutionSession, IvoaScheduledExecutionSession.
+   * IvoaAbstractOption and IvoaAbstractUpdate also use discriminators for option/update variants.
  * Base component model
-   * AbstractComponent supplies kind (URI) and meta (ComponentMetadata).
-   * ComponentMetadata adds identifiers, human text, timestamps, messages, and options.
-   * LifecycleComponent embeds phase and schedule for components with state.
+   * IvoaAbstractComponent supplies kind (URI) and meta (IvoaComponentMetadata).
+   * IvoaComponentMetadata adds identifiers, human text, timestamps, messages, and options.
+   * IvoaLifecycleComponent embeds phase and schedule for components with state.
  * Execution composition
-   * ExecutionRequestComponents and SimpleExecutionComponents share the same structure:
-     * executable (AbstractExecutable),
+   * IvoaExecutionRequestComponents and IvoaSimpleExecutionComponents share the same structure:
+     * executable (IvoaAbstractExecutable),
      * compute (AbstractComputeReservation),
      * storage (List<AbstractStorageReservation>),
      * volumes (AbstractVolumeMountList),
      * data (AbstractDataResourceList).
    * This gives a uniform way to describe what an execution needs vs. what an execution session actually has.
  * Offer sets
-   * OfferSetRequest = ExecutionRequestComponents + optional RequestedScheduleBlock.
-   * OfferSetResponse = AbstractComponent + fields:
+   * OfferSetRequest = IvoaExecutionRequestComponents + optional IvoaRequestedScheduleBlock.
+   * IvoaOfferSetResponse = IvoaAbstractComponent + fields:
      * result (YES/NO) with semantics about whether the service can handle the request.
      * Optional description.
-     * offers: array of AbstractExecutionSession (polymorphic sessions).
+     * offers: array of IvoaAbstractExecutionSession (polymorphic sessions).
 
 ### Scheduling & lifecycle
 
  * Lifecycle states
-   * LifecyclePhase and SimpleExecutionSessionPhase give rich state machines (INITIAL/WAITING/PREPARING/AVAILABLE/RUNNING/RELEASING/COMPLETED/FAILED/CANCELLED etc.).
-   * SimpleExecutionSessionPhase includes extra states (e.g. OFFERED, ACCEPTED, REJECTED, EXPIRED) on top of generic lifecycle phases to support the offer lifecycle.
+   * IvoaLifecyclePhase and IvoaSimpleExecutionSessionPhase give rich state machines (INITIAL/WAITING/PREPARING/AVAILABLE/RUNNING/RELEASING/COMPLETED/FAILED/CANCELLED etc.).
+   * IvoaSimpleExecutionSessionPhase includes extra states (e.g. OFFERED, ACCEPTED, REJECTED, EXPIRED) on top of generic lifecycle phases to support the offer lifecycle.
  * Lifecycle vs schedule structures
-   * LifecycleSchedule and ScheduledExecutionSchedule both have preparing, available, releasing fields referencing _StartDuration types.
+   * IvoaLifecycleSchedule and IvoaScheduledExecutionSchedule both have preparing, available, releasing fields referencing _StartDuration types.
 
 ### Executables & runtime environment
 
- * DockerContainer
-   * Includes image (DockerImageSpec), privileged, entrypoint, environment (NameValueMap), and network (DockerNetworkSpec).
-   * DockerImageSpec includes locations array, digest, and platform (DockerPlatformSpec).
-   * DockerNetworkSpec → ports array → DockerNetworkPort (with internal and external ports, protocol, access flag, path).
+ * IvoaDockerContainer
+   * Includes image (IvoaDockerImageSpec), privileged, entrypoint, environment (NameValueMap), and network (IvoaDockerNetworkSpec).
+   * IvoaDockerImageSpec includes locations array, digest, and platform (IvoaDockerPlatformSpec).
+   * IvoaDockerNetworkSpec → ports array → IvoaDockerNetworkPort (with internal and external ports, protocol, access flag, path).
  * Other executable types
-   * SingularityContainer – simple location URL.
-   * JupyterNotebook – location URL (further work is needed to support different notebook references).
-   * All reuse AbstractExecutable → consistent kind and lifecycle handling.
+   * IvoaSingularityContainer – simple location URL.
+   * IvoaJupyterNotebook – location URL (further work is needed to support different notebook references).
+   * All reuse IvoaAbstractExecutable → consistent kind and lifecycle handling.
 
 ### Compute, storage, volumes, and data
 
  * Compute
-   * SimpleComputeReservation with nested SimpleComputeCores (min/max) and SimpleComputeMemory (min/max GiB), plus volumes.
+   * SimpleComputeReservation with nested IvoaSimpleComputeCores (min/max) and IvoaSimpleComputeMemory (min/max GiB), plus volumes.
    * This gives brokers enough flexibility to negotiate between min/max resources.
 
  * Storage & volumes
-   * SimpleStorageReservation with SimpleStorageSize (min/max GiB) and optional data list.
-   * SimpleVolumeMount uses path, mode (READONLY / READWRITE), cardinality (SINGLE / CONTAINER), resources list.
-   * The API distinguishes between where data lives (AbstractDataResource) and how it is presented to the executable's filesystem (volume mounts).
+   * SimpleStorageReservation with IvoaSimpleStorageSize (min/max GiB) and optional data list.
+   * IvoaSimpleVolumeMount uses path, mode (READONLY / READWRITE), cardinality (SINGLE / CONTAINER), resources list.
+   * The API distinguishes between where data lives (IvoaAbstractDataResource) and how it is presented to the executable's filesystem (volume mounts).
 
  * Data resources
-   * AbstractDataResource includes storage and kind discriminator, branching into:
-     * SimpleDataResource – single downloadable URL.
-     * S3DataResource – endpoint/template/bucket/object for object storage.
-     * RucioDataResource – via RucioDataResourceBlock with endpoint/scope/object/type.
+   * IvoaAbstractDataResource includes storage and kind discriminator, branching into:
+     * IvoaSimpleDataResource – single downloadable URL.
+     * IvoaS3DataResource – endpoint/template/bucket/object for object storage.
+     * IvoaRucioDataResource – via IvoaRucioDataResourceBlock with endpoint/scope/object/type.
      * IvoaDataResource – IVOA metadata via DID, ObsCore, DataLink.
      * SkaoDataResource – SKAO-specific metadata extending IvoaDataResource with namespace/objectname/objecttype/datasize/checksum/replicas.
    * The design is intended to be extensible; new data backends can be added via new kind URIs.
@@ -791,24 +802,24 @@ following endpoints:
 ### Messages, options, and updates
 
  * Messages
-   * MessageItem models log/diagnostic messages (kind/time/level/template/values/message) aligned with Message Templates standard.
+   * IvoaMessageItem models log/diagnostic messages (kind/time/level/template/values/message) aligned with Message Templates standard.
    * MessageEntity persists the template and its `${name}` values map, and renders `message` from them when it is read.
    * Message templates use `${name}` placeholders, not SLF4J-style `{}`.
-   * Appears within ComponentMetadata.messages, so every component may carry rich diagnostics.
+   * Appears within IvoaComponentMetadata.messages, so every component may carry rich diagnostics.
 
  * Options API
-   * AbstractOption (discriminated on kind) allows the service to present configurable options for components, each targeting a path.
+   * IvoaAbstractOption (discriminated on kind) allows the service to present configurable options for components, each targeting a path.
    * Flavours:
-     * StringValueOption with optional regex pattern.
-     * EnumValueOption with allowed values.
-     * IntegerValueOption/IntegerDeltaOption with min/max and units.
+     * IvoaStringValueOption with optional regex pattern.
+     * IvoaEnumValueOption with allowed values.
+     * IvoaIntegerValueOption/IvoaIntegerDeltaOption with min/max and units.
    * Pattern: server advertises what can be tuned; client chooses values within constraints.
 
  * Updates API
-   * AbstractUpdate mirrors AbstractOption for making actual changes to those targets.
+   * IvoaAbstractUpdate mirrors IvoaAbstractOption for making actual changes to those targets.
    * Flavours:
-     * StringValueUpdate, EnumValueUpdate (string payloads).
-     * IntegerValueUpdate, IntegerDeltaUpdate (numeric payloads with units).
+     * IvoaStringValueUpdate, IvoaEnumValueUpdate (string payloads).
+     * IvoaIntegerValueUpdate, IvoaIntegerDeltaUpdate (numeric payloads with units).
    * Combined with `POST /sessions/{uuid}`: forms a command-style patch system – path+kind+value/delta.
 
 ### Media types and representation details
@@ -825,7 +836,7 @@ following endpoints:
  * The Execution Broker API is defined in `${TREBULA_CODE}/schema/v1.0/execution-broker.yaml`.
 
  * The Calycopis-broker project depends on the `net.ivoa.calycopis:calycopis-openapi-spring` package, which contains Spring Boot classes generated from the schema.
- * The version is taken from the `openapi.spring.version` property of `config.yaml` (currently `1.0.10-SNAPSHOT`) and passed to Maven through the `CALYCOPIS_OPENAPI_SPRING_VERSION` environment variable (see [Version management](#version-management)).
+ * The version is taken from the `openapi.spring.version` property of `config.yaml` (currently `1.0.11-SNAPSHOT`) and passed to Maven through the `CALYCOPIS_OPENAPI_SPRING_VERSION` environment variable (see [Version management](#version-management)).
  * The Maven project for the `calycopis-openapi-spring` package is available at `${TREBULA_CODE}/codegen/java/spring`.
  * The source code for the generated Spring Boot classes is available at `${TREBULA_CODE}/codegen/java/spring/target/generated-sources/openapi`.
 
@@ -984,7 +995,7 @@ To add an entirely new resource type (e.g. `gpu`):
 3. Create `engine/entities/gpu/simple/mock/` with the platform-specific entity, factory, and validator files.
 4. Add a Spring `@Repository` interface to `spring/jpa/` for the new entity.
 5. Add a corresponding `ValidatorFactory` and wire it into `OfferSetRequestParser`.
-6. Add the new component to `ExecutionRequestComponents` / `SimpleExecutionComponents` in the schema.
+6. Add the new component to `IvoaExecutionRequestComponents` / `IvoaSimpleExecutionComponents` in the schema.
 
 ## Coding rules
 
@@ -1359,10 +1370,10 @@ GH_SECRET_FILE=/run/secrets/dsh-github-token-uksrc \
 ## Version management
 
  * All versions are defined in `config.yaml`:
-   * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.10`).
-   * `openapi.spring.version` - the generated Spring package version (currently `1.0.10-SNAPSHOT`).
-   * `openapi.python.version` - the generated Python client version (currently `1.0.10.dev0`).
-   * `broker.version` - the broker package version (currently `1.0.10-SNAPSHOT`).
+   * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.11`).
+   * `openapi.spring.version` - the generated Spring package version (currently `1.0.11-SNAPSHOT`).
+   * `openapi.python.version` - the generated Python client version (currently `1.0.11.dev0`).
+   * `broker.version` - the broker package version (currently `1.0.11-SNAPSHOT`).
  * `bin/versions.sh config.yaml` reads the file and exports the corresponding
    environment variables (`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_SCHEMA_VERSION`,
    `CALYCOPIS_OPENAPI_SPRING_VERSION`, `CALYCOPIS_OPENAPI_PYTHON_VERSION`).

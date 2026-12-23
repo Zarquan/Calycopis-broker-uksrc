@@ -68,6 +68,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -85,7 +95,7 @@ submissions carry an explicit digest and do not depend on the broker probe.
 
 from pathlib import Path
 
-from calycopis_openapi_client.models import ComponentMetadata, DockerImageSpec, ExecutionRequest
+from calycopis_openapi_client.models import IvoaComponentMetadata, IvoaDockerImageSpec, IvoaExecutionRequest
 from calycopis_openapi_client.wrappers import DockerContainer
 
 from broker_tools.client import get_brokers, make_client
@@ -113,10 +123,10 @@ def _probe_digest_via_submit(image: str, broker: str) -> str | None:
     if broker not in brokers:
         raise RuntimeError(f"Unknown broker: {broker}")
 
-    request = ExecutionRequest(
+    request = IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name="digest-probe"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name="digest-probe"),
+            image=IvoaDockerImageSpec(
                 locations=[image],
                 digest="sha256:0000000000000000000000000000000000000000000000000000000000000000",
             ),

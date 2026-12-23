@@ -38,6 +38,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 9,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -57,7 +67,7 @@ these tests live in mock/ rather than any/. Docker treating the resource as
 unsupported is deliberate, and adding real storage resources is a separate
 feature (see issue #147).
 
-The tests only inspect the OfferSetResponse and never accept an offer, so no
+The tests only inspect the IvoaOfferSetResponse and never accept an offer, so no
 lifecycle processing is triggered.
 
 Requires:
@@ -69,12 +79,12 @@ Usage:
 """
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleStorageSize,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleStorageSize,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleDataResource,
@@ -85,8 +95,8 @@ from calycopis_openapi_client.wrappers import (
 def _make_executable(name: str = "test-container") -> DockerContainer:
     """Helper: create a minimal DockerContainer executable."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
             digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
         ),
@@ -94,14 +104,14 @@ def _make_executable(name: str = "test-container") -> DockerContainer:
 
 
 # ---------------------------------------------------------------------------
-# Helper to submit and return the OfferSetResponse
+# Helper to submit and return the IvoaOfferSetResponse
 # ---------------------------------------------------------------------------
 
-def _submit(client, request: ExecutionRequest) -> OfferSetResponse:
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest) -> IvoaOfferSetResponse:
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
@@ -123,16 +133,16 @@ class TestDataReferencingNamedStorage:
         The storage is listed in the request, and the data resource references
         it by name.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("data-refs-storage"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="my-storage"),
+                    meta=IvoaComponentMetadata(name="my-storage"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="my-data"),
+                    meta=IvoaComponentMetadata(name="my-data"),
                     storage="my-storage",
                     location="https://example.org/data/test-file.fits",
                 ),
@@ -176,19 +186,19 @@ class TestDataReferencingNamedStorage:
 
     def test_named_storage_records_requested_size(self, client):
         """
-        An explicit SimpleStorageSize is persisted and returned in the offer.
+        An explicit IvoaSimpleStorageSize is persisted and returned in the offer.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("sized-storage"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="sized-storage"),
-                    size=SimpleStorageSize(min=4, max=8),
+                    meta=IvoaComponentMetadata(name="sized-storage"),
+                    size=IvoaSimpleStorageSize(min=4, max=8),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="sized-data"),
+                    meta=IvoaComponentMetadata(name="sized-data"),
                     storage="sized-storage",
                     location="https://example.org/data/sized-file.fits",
                 ),
@@ -219,21 +229,21 @@ class TestDataReferencingNamedStorage:
         Multiple data resources referencing the same named storage.
         All should resolve to the same storage resource.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("multi-data-same-storage"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="shared-storage"),
+                    meta=IvoaComponentMetadata(name="shared-storage"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-one"),
+                    meta=IvoaComponentMetadata(name="data-one"),
                     storage="shared-storage",
                     location="https://example.org/data/one.fits",
                 ),
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-two"),
+                    meta=IvoaComponentMetadata(name="data-two"),
                     storage="shared-storage",
                     location="https://example.org/data/two.fits",
                 ),
@@ -261,11 +271,11 @@ class TestDataReferencingNamedStorage:
         A data resource referencing a storage name that doesn't exist
         in the request should fail validation → result=NO.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("data-bad-storage-ref"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="orphan-data"),
+                    meta=IvoaComponentMetadata(name="orphan-data"),
                     storage="nonexistent-storage",
                     location="https://example.org/data/orphan.fits",
                 ),
@@ -286,16 +296,16 @@ class TestMixedResources:
         Named storage and named data with cross-reference.
         Verifies the full registration + validation pipeline.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("named-storage-data"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="named-store"),
+                    meta=IvoaComponentMetadata(name="named-store"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="named-data"),
+                    meta=IvoaComponentMetadata(name="named-data"),
                     storage="named-store",
                     location="https://example.org/data/named.fits",
                 ),
@@ -320,24 +330,24 @@ class TestMixedResources:
         Two storage resources, each with a data resource pointing to it.
         Verifies that multiple independent cross-references resolve correctly.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("multi-storage-multi-data"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="store-A"),
+                    meta=IvoaComponentMetadata(name="store-A"),
                 ),
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="store-B"),
+                    meta=IvoaComponentMetadata(name="store-B"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-for-A"),
+                    meta=IvoaComponentMetadata(name="data-for-A"),
                     storage="store-A",
                     location="https://example.org/data/a.fits",
                 ),
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-for-B"),
+                    meta=IvoaComponentMetadata(name="data-for-B"),
                     storage="store-B",
                     location="https://example.org/data/b.fits",
                 ),
@@ -372,21 +382,21 @@ class TestMixedResources:
         One data resource references named storage, another gets default.
         Both should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("mixed-data-storage"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="explicit-store"),
+                    meta=IvoaComponentMetadata(name="explicit-store"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-with-storage"),
+                    meta=IvoaComponentMetadata(name="data-with-storage"),
                     storage="explicit-store",
                     location="https://example.org/data/with-storage.fits",
                 ),
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-auto-storage"),
+                    meta=IvoaComponentMetadata(name="data-auto-storage"),
                     location="https://example.org/data/auto-storage.fits",
                 ),
             ],
@@ -413,16 +423,16 @@ class TestUuidAssignment:
         All resources in the response should have UUIDs assigned,
         even if the request didn't specify them.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("uuid-test"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="uuid-storage"),
+                    meta=IvoaComponentMetadata(name="uuid-storage"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="uuid-data"),
+                    meta=IvoaComponentMetadata(name="uuid-data"),
                     storage="uuid-storage",
                     location="https://example.org/data/uuid-test.fits",
                 ),
@@ -461,24 +471,24 @@ class TestUuidAssignment:
         """
         All resource UUIDs within a single offer should be unique.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("uuid-unique-test"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="uniq-store-1"),
+                    meta=IvoaComponentMetadata(name="uniq-store-1"),
                 ),
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="uniq-store-2"),
+                    meta=IvoaComponentMetadata(name="uniq-store-2"),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="uniq-data-1"),
+                    meta=IvoaComponentMetadata(name="uniq-data-1"),
                     storage="uniq-store-1",
                     location="https://example.org/data/uniq1.fits",
                 ),
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="uniq-data-2"),
+                    meta=IvoaComponentMetadata(name="uniq-data-2"),
                     storage="uniq-store-2",
                     location="https://example.org/data/uniq2.fits",
                 ),

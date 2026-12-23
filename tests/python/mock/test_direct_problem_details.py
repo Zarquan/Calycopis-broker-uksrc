@@ -38,6 +38,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 9,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -59,12 +69,12 @@ import urllib.request
 
 import pytest
 
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.docker_internal_port import DockerInternalPort
-from calycopis_openapi_client.models.docker_network_port import DockerNetworkPort
-from calycopis_openapi_client.models.docker_network_spec import DockerNetworkSpec
-from calycopis_openapi_client.models.execution_request import ExecutionRequest
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_docker_internal_port import IvoaDockerInternalPort
+from calycopis_openapi_client.models.ivoa_docker_network_port import IvoaDockerNetworkPort
+from calycopis_openapi_client.models.ivoa_docker_network_spec import IvoaDockerNetworkSpec
+from calycopis_openapi_client.models.ivoa_execution_request import IvoaExecutionRequest
 from calycopis_openapi_client.wrappers import DockerContainer
 
 
@@ -81,22 +91,22 @@ def _use_broker_url(broker_url):
     BROKER_URL = broker_url
 
 
-def _make_rejected_request() -> ExecutionRequest:
+def _make_rejected_request() -> IvoaExecutionRequest:
     """A request rejected by the mock validator's excluded port path."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name="direct-problem-details"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name="direct-problem-details"),
+            image=IvoaDockerImageSpec(
                 locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                 digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
             ),
-            network=DockerNetworkSpec(
+            network=IvoaDockerNetworkSpec(
                 ports=[
-                    DockerNetworkPort(
+                    IvoaDockerNetworkPort(
                         access=True,
                         protocol="HTTP",
                         path="/badpath",
-                        internal=DockerInternalPort(port=8080),
+                        internal=IvoaDockerInternalPort(port=8080),
                     ),
                 ]
             ),
@@ -104,7 +114,7 @@ def _make_rejected_request() -> ExecutionRequest:
     )
 
 
-def _post_direct(username: str, password: str, request: ExecutionRequest):
+def _post_direct(username: str, password: str, request: IvoaExecutionRequest):
     """POST the request to /direct and return status, headers and body."""
     token = base64.b64encode(
         f"{username}:{password}".encode("utf-8")

@@ -48,6 +48,16 @@
 #       "value": 20,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -81,14 +91,14 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.simple_compute_cores import SimpleComputeCores
-from calycopis_openapi_client.models.simple_compute_memory import SimpleComputeMemory
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_simple_compute_cores import IvoaSimpleComputeCores
+from calycopis_openapi_client.models.ivoa_simple_compute_memory import IvoaSimpleComputeMemory
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -123,8 +133,8 @@ def _make_cantliei_executable(name: str = "cantliei-test", pause_seconds: int = 
         exit_code: Exit code the container should return (default: 0).
     """
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -132,16 +142,16 @@ def _make_cantliei_executable(name: str = "cantliei-test", pause_seconds: int = 
     )
 
 
-def _submit(client, request: ExecutionRequest) -> OfferSetResponse:
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest) -> IvoaOfferSetResponse:
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
 
-def _assert_accepted(response: OfferSetResponse, msg: str = ""):
+def _assert_accepted(response: IvoaOfferSetResponse, msg: str = ""):
     """Assert that the response result is YES with at least one offer."""
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. {msg} "
@@ -152,7 +162,7 @@ def _assert_accepted(response: OfferSetResponse, msg: str = ""):
     )
 
 
-def _assert_rejected(response: OfferSetResponse, msg: str = ""):
+def _assert_rejected(response: IvoaOfferSetResponse, msg: str = ""):
     """Assert that the response result is NO (validation failed)."""
     assert response.result == "NO", (
         f"Expected NO, got {response.result}. {msg} "
@@ -214,7 +224,7 @@ class TestDockerPlatformOffers:
         Submitting the cantliei container with no explicit compute
         should produce a YES response with at least one offer.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-basic", pause_seconds=5),
         )
         response = _submit(client, request)
@@ -223,19 +233,19 @@ class TestDockerPlatformOffers:
         offer = response.offers[0]
         assert offer.executable is not None, "Offer should include an executable"
         assert offer.compute is not None, "Offer should include a compute resource"
-        assert offer.phase == SimpleExecutionSessionPhase.OFFERED
+        assert offer.phase == IvoaSimpleExecutionSessionPhase.OFFERED
 
     def test_cantliei_with_compute(self, client):
         """
         Submitting the cantliei container with explicit compute resource
         limits should produce a YES response.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-with-compute", pause_seconds=5),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="cantliei-compute"),
-                cores=SimpleComputeCores(min=1, max=2),
-                memory=SimpleComputeMemory(min=1, max=2),
+                meta=IvoaComponentMetadata(name="cantliei-compute"),
+                cores=IvoaSimpleComputeCores(min=1, max=2),
+                memory=IvoaSimpleComputeMemory(min=1, max=2),
             ),
         )
         response = _submit(client, request)
@@ -251,11 +261,11 @@ class TestDockerPlatformOffers:
         Requesting compute resources that exceed the Docker platform
         limits (min cores > 16) should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-over-limit", pause_seconds=5),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="over-limit-compute"),
-                cores=SimpleComputeCores(min=32),
+                meta=IvoaComponentMetadata(name="over-limit-compute"),
+                cores=IvoaSimpleComputeCores(min=32),
             ),
         )
         response = _submit(client, request)
@@ -266,7 +276,7 @@ class TestDockerPlatformOffers:
         The offer's executable should preserve the Docker image details
         from the request.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-image-check", pause_seconds=5),
         )
         response = _submit(client, request)
@@ -286,7 +296,7 @@ class TestDockerPlatformOffers:
         """
         Each offer should have a session UUID assigned in its metadata.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-uuid-check", pause_seconds=5),
         )
         response = _submit(client, request)
@@ -316,7 +326,7 @@ class TestDockerPlatformSessionLifecycle:
         """
         Accepting an offered session should transition it to ACCEPTED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-accept", pause_seconds=10),
         )
         response = _submit(client, request)
@@ -327,11 +337,11 @@ class TestDockerPlatformSessionLifecycle:
 
         session = client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         assert session.phase in (
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.PREPARING,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.PREPARING,
         ), (
             f"After accepting, session should be ACCEPTED or PREPARING, "
             f"got {session.phase}"
@@ -342,7 +352,7 @@ class TestDockerPlatformSessionLifecycle:
         After accepting, the session should eventually reach PREPARING
         as the broker begins to prepare the Docker container.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-preparing", pause_seconds=10),
         )
         response = _submit(client, request)
@@ -353,26 +363,26 @@ class TestDockerPlatformSessionLifecycle:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = client.wait_for_phase(
             session_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.PREPARING,
-                SimpleExecutionSessionPhase.AVAILABLE,
-                SimpleExecutionSessionPhase.RUNNING,
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.PREPARING,
+                IvoaSimpleExecutionSessionPhase.AVAILABLE,
+                IvoaSimpleExecutionSessionPhase.RUNNING,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
             ],
             timeout=60.0,
             interval=1.0,
         )
         assert session.phase in (
-            SimpleExecutionSessionPhase.PREPARING,
-            SimpleExecutionSessionPhase.AVAILABLE,
-            SimpleExecutionSessionPhase.RUNNING,
-            SimpleExecutionSessionPhase.COMPLETED,
+            IvoaSimpleExecutionSessionPhase.PREPARING,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.RUNNING,
+            IvoaSimpleExecutionSessionPhase.COMPLETED,
         ), (
             f"Session should reach PREPARING or beyond, got {session.phase}"
         )
@@ -382,7 +392,7 @@ class TestDockerPlatformSessionLifecycle:
         After preparation completes, the session should reach AVAILABLE,
         meaning the Docker container has been created and started.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-available", pause_seconds=10),
         )
         response = _submit(client, request)
@@ -393,24 +403,24 @@ class TestDockerPlatformSessionLifecycle:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = client.wait_for_phase(
             session_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.AVAILABLE,
-                SimpleExecutionSessionPhase.RUNNING,
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.AVAILABLE,
+                IvoaSimpleExecutionSessionPhase.RUNNING,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
             ],
             timeout=60.0,
             interval=1.0,
         )
         assert session.phase in (
-            SimpleExecutionSessionPhase.AVAILABLE,
-            SimpleExecutionSessionPhase.RUNNING,
-            SimpleExecutionSessionPhase.COMPLETED,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.RUNNING,
+            IvoaSimpleExecutionSessionPhase.COMPLETED,
         ), (
             f"Session should reach AVAILABLE or beyond, got {session.phase}"
         )
@@ -450,7 +460,7 @@ class TestDockerPlatformSessionLifecycle:
         # the pre-AVAILABLE check.
         pre_check_margin = 5.0
 
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-timed-complete",
                 pause_seconds=pause_seconds,
@@ -496,7 +506,7 @@ class TestDockerPlatformSessionLifecycle:
         # ---- accept the session ----
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         # ---- Phase 1: sleep until just before preparation begins ----
@@ -510,9 +520,9 @@ class TestDockerPlatformSessionLifecycle:
         session = client.get_session(session_uuid)
         pre_phase = session.phase
         assert pre_phase not in (
-            SimpleExecutionSessionPhase.AVAILABLE,
-            SimpleExecutionSessionPhase.RUNNING,
-            SimpleExecutionSessionPhase.COMPLETED,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.RUNNING,
+            IvoaSimpleExecutionSessionPhase.COMPLETED,
         ), (
             f"Session should still be before AVAILABLE at "
             f"{pre_check_margin}s before preparing.start "
@@ -535,9 +545,9 @@ class TestDockerPlatformSessionLifecycle:
             interval=1.0,
         )
         assert session.phase in (
-            SimpleExecutionSessionPhase.AVAILABLE,
-            SimpleExecutionSessionPhase.RUNNING,
-            SimpleExecutionSessionPhase.COMPLETED,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.RUNNING,
+            IvoaSimpleExecutionSessionPhase.COMPLETED,
         ), (
             f"Session should reach AVAILABLE/RUNNING within the "
             f"scheduled window, got {session.phase}"
@@ -549,8 +559,8 @@ class TestDockerPlatformSessionLifecycle:
         session = client.wait_for_phase(
             session_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
             ],
             timeout=float(pause_seconds + completion_overhead),
             interval=1.0,
@@ -559,7 +569,7 @@ class TestDockerPlatformSessionLifecycle:
         completed_at = datetime.now(timezone.utc)
         elapsed_from_available = completed_observed - available_observed
 
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {session.phase}"
         )
 
@@ -590,13 +600,13 @@ class TestDockerPlatformSessionLifecycle:
         long_pause = 30
         wait_timeout = 60.0
 
-        short_request = ExecutionRequest(
+        short_request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-short",
                 pause_seconds=short_pause,
             ),
         )
-        long_request = ExecutionRequest(
+        long_request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-long",
                 pause_seconds=long_pause,
@@ -612,10 +622,10 @@ class TestDockerPlatformSessionLifecycle:
         long_uuid = long_response.offers[0].meta.uuid
 
         client.set_session_phase(
-            short_uuid, SimpleExecutionSessionPhase.ACCEPTED,
+            short_uuid, IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         client.set_session_phase(
-            long_uuid, SimpleExecutionSessionPhase.ACCEPTED,
+            long_uuid, IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         short_session = wait_for_available(
@@ -648,10 +658,10 @@ class TestDockerPlatformSessionLifecycle:
         )
         long_elapsed = time.monotonic() - short_start
 
-        assert short_session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert short_session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Short session should reach COMPLETED, got {short_session.phase}"
         )
-        assert long_session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert long_session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Long session should reach COMPLETED, got {long_session.phase}"
         )
 
@@ -675,7 +685,7 @@ class TestDockerPlatformCancellation:
         """
         Rejecting an offered session should transition it to REJECTED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-reject", pause_seconds=5),
         )
         response = _submit(client, request)
@@ -686,9 +696,9 @@ class TestDockerPlatformCancellation:
 
         session = client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.REJECTED,
+            IvoaSimpleExecutionSessionPhase.REJECTED,
         )
-        assert session.phase == SimpleExecutionSessionPhase.REJECTED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
             f"After rejecting, session should be REJECTED, got {session.phase}"
         )
 
@@ -696,7 +706,7 @@ class TestDockerPlatformCancellation:
         """
         Cancelling an accepted session should transition it to CANCELLED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-cancel", pause_seconds=5),
         )
         response = _submit(client, request)
@@ -707,14 +717,14 @@ class TestDockerPlatformCancellation:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert session.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"After cancelling, session should be CANCELLED, got {session.phase}"
         )
 
@@ -734,10 +744,10 @@ class TestDockerPlatformMultipleOffers:
         Two independent offer requests should produce independent sessions
         with distinct UUIDs.
         """
-        request_a = ExecutionRequest(
+        request_a = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-session-a", pause_seconds=5),
         )
-        request_b = ExecutionRequest(
+        request_b = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-session-b", pause_seconds=5),
         )
         response_a = _submit(client, request_a)
@@ -758,7 +768,7 @@ class TestDockerPlatformMultipleOffers:
         From two offers, accepting one and rejecting the other should
         produce independent outcomes.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-dual", pause_seconds=10),
         )
         response = _submit(client, request)
@@ -770,15 +780,15 @@ class TestDockerPlatformMultipleOffers:
         # Accept this one.
         session = client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         assert session.phase in (
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.PREPARING,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.PREPARING,
         )
 
         # Submit a second request and reject it.
-        request2 = ExecutionRequest(
+        request2 = IvoaExecutionRequest(
             executable=_make_cantliei_executable("cantliei-dual-reject", pause_seconds=5),
         )
         response2 = _submit(client, request2)
@@ -787,13 +797,13 @@ class TestDockerPlatformMultipleOffers:
         offer2 = response2.offers[0]
         session2 = client.set_session_phase(
             offer2.meta.uuid,
-            SimpleExecutionSessionPhase.REJECTED,
+            IvoaSimpleExecutionSessionPhase.REJECTED,
         )
-        assert session2.phase == SimpleExecutionSessionPhase.REJECTED
+        assert session2.phase == IvoaSimpleExecutionSessionPhase.REJECTED
 
         # The first session should still be progressing.
         session1_check = client.get_session(session_uuid)
-        assert session1_check.phase != SimpleExecutionSessionPhase.REJECTED, (
+        assert session1_check.phase != IvoaSimpleExecutionSessionPhase.REJECTED, (
             "First session should not be affected by rejecting the second"
         )
 
@@ -816,7 +826,7 @@ class TestDockerPlatformNonZeroExitCode:
         A container that exits with a non-zero exit code should cause
         the session to reach FAILED rather than COMPLETED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-nonzero-exit",
                 pause_seconds=5,
@@ -831,7 +841,7 @@ class TestDockerPlatformNonZeroExitCode:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -840,7 +850,7 @@ class TestDockerPlatformNonZeroExitCode:
             timeout=300.0,
             interval=1.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.FAILED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.FAILED, (
             f"Session with non-zero exit code should reach FAILED, "
             f"got {session.phase}"
         )
@@ -850,7 +860,7 @@ class TestDockerPlatformNonZeroExitCode:
         A container that exits with exit code 0 (using the explicit
         two-parameter command format) should reach COMPLETED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-zero-exit",
                 pause_seconds=5,
@@ -865,7 +875,7 @@ class TestDockerPlatformNonZeroExitCode:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -874,7 +884,7 @@ class TestDockerPlatformNonZeroExitCode:
             timeout=300.0,
             interval=1.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session with exit code 0 should reach COMPLETED, "
             f"got {session.phase}"
         )
@@ -884,7 +894,7 @@ class TestDockerPlatformNonZeroExitCode:
         A container that exits with a larger non-zero exit code (e.g. 42)
         should still reach FAILED.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-exit-42",
                 pause_seconds=5,
@@ -899,7 +909,7 @@ class TestDockerPlatformNonZeroExitCode:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -908,7 +918,7 @@ class TestDockerPlatformNonZeroExitCode:
             timeout=300.0,
             interval=1.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.FAILED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.FAILED, (
             f"Session with exit code 42 should reach FAILED, "
             f"got {session.phase}"
         )
@@ -919,14 +929,14 @@ class TestDockerPlatformNonZeroExitCode:
         with a non-zero exit code — and verify that each reaches the
         correct terminal state independently.
         """
-        success_request = ExecutionRequest(
+        success_request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-success",
                 pause_seconds=5,
                 exit_code=0,
             ),
         )
-        failure_request = ExecutionRequest(
+        failure_request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "cantliei-failure",
                 pause_seconds=5,
@@ -943,10 +953,10 @@ class TestDockerPlatformNonZeroExitCode:
         failure_uuid = failure_response.offers[0].meta.uuid
 
         client.set_session_phase(
-            success_uuid, SimpleExecutionSessionPhase.ACCEPTED,
+            success_uuid, IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         client.set_session_phase(
-            failure_uuid, SimpleExecutionSessionPhase.ACCEPTED,
+            failure_uuid, IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         success_session = wait_for_terminal_after_available(
@@ -962,11 +972,11 @@ class TestDockerPlatformNonZeroExitCode:
             interval=1.0,
         )
 
-        assert success_session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert success_session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Success session (exit code 0) should reach COMPLETED, "
             f"got {success_session.phase}"
         )
-        assert failure_session.phase == SimpleExecutionSessionPhase.FAILED, (
+        assert failure_session.phase == IvoaSimpleExecutionSessionPhase.FAILED, (
             f"Failure session (exit code 1) should reach FAILED, "
             f"got {failure_session.phase}"
         )

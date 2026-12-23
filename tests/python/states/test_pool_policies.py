@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -54,15 +64,15 @@ from calycopis_conftest import (
     admin_credentials,
 )
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
-    SimpleComputeCores,
-    SimpleComputeMemory,
-    SimpleExecutionSessionPhase,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -195,24 +205,24 @@ def _set_pool(pool_uuid: str, priority: int, enabled: bool) -> None:
     assert status == 200, f"Expected 200 OK, got {status}: {body}"
 
 
-def _request(memory: int) -> ExecutionRequest:
+def _request(memory: int) -> IvoaExecutionRequest:
     """A request for a fixed amount of memory in one block."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name="policy-routing-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name="policy-routing-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["5", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name="policy-routing-compute"),
-            cores=SimpleComputeCores(min=2, max=2),
-            memory=SimpleComputeMemory(min=memory, max=memory),
+            meta=IvoaComponentMetadata(name="policy-routing-compute"),
+            cores=IvoaSimpleComputeCores(min=2, max=2),
+            memory=IvoaSimpleComputeMemory(min=memory, max=memory),
         ),
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration="PT300S",
                 start=None,
             ),
@@ -220,25 +230,25 @@ def _request(memory: int) -> ExecutionRequest:
     )
 
 
-def _submit(client, memory: int) -> OfferSetResponse:
+def _submit(client, memory: int) -> IvoaOfferSetResponse:
     """Submit a request and return its offer set."""
     response = client.submit_execution(_request(memory), follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
 
-def _reject_offers(client, response: OfferSetResponse) -> None:
+def _reject_offers(client, response: IvoaOfferSetResponse) -> None:
     """Reject every offer in a YES response."""
     for offer in response.offers or []:
         client.set_session_phase(
             offer.meta.uuid,
-            SimpleExecutionSessionPhase.REJECTED,
+            IvoaSimpleExecutionSessionPhase.REJECTED,
         )
 
 
-def _offer_pools(response: OfferSetResponse, database) -> list:
+def _offer_pools(response: IvoaOfferSetResponse, database) -> list:
     """The pool identifiers of every offered session, from the database."""
     pools = []
     for offer in response.offers or []:

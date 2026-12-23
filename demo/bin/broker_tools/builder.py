@@ -38,14 +38,24 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
-"""Build ExecutionRequest objects from YAML/JSON execution templates.
+"""Build IvoaExecutionRequest objects from YAML/JSON execution templates.
 
 This module provides a programmatic API for loading execution templates,
 detecting abstract placeholder elements, resolving them (interactively or
-via a replacement dict), and building ExecutionRequest objects suitable
+via a replacement dict), and building IvoaExecutionRequest objects suitable
 for submission to the broker.
 
 Programmatic usage (e.g. from an AI agent)::
@@ -75,9 +85,9 @@ from pathlib import Path
 import yaml
 
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -272,7 +282,7 @@ def load_execution_template(path):
     ``.json`` is parsed as JSON, everything else as YAML.
 
     Returns:
-        A plain dict whose top-level keys are the ``ExecutionRequest``
+        A plain dict whose top-level keys are the ``IvoaExecutionRequest``
         component names (``executable``, ``compute``, ``storage``, ``data``).
     """
     filepath = Path(path)
@@ -545,10 +555,10 @@ def _build_component(component_dict):
     data = dict(component_dict)
 
     if "meta" in data and isinstance(data["meta"], dict):
-        data["meta"] = ComponentMetadata(**data["meta"])
+        data["meta"] = IvoaComponentMetadata(**data["meta"])
 
     if "image" in data and isinstance(data["image"], dict):
-        data["image"] = DockerImageSpec(**data["image"])
+        data["image"] = IvoaDockerImageSpec(**data["image"])
 
     if "volumes" in data and isinstance(data["volumes"], list):
         data["volumes"] = [_build_component(v) for v in data["volumes"]]
@@ -561,7 +571,7 @@ def _build_component(component_dict):
 # ---------------------------------------------------------------------------
 
 def build_execution_request(template, replacements=None):
-    """Convert a template dict into an ExecutionRequest.
+    """Convert a template dict into an IvoaExecutionRequest.
 
     Args:
         template: Raw dict from :func:`load_execution_template`.
@@ -571,7 +581,7 @@ def build_execution_request(template, replacements=None):
             elements programmatically (e.g. from an AI agent).
 
     Returns:
-        An ``ExecutionRequest`` instance ready for submission.
+        An ``IvoaExecutionRequest`` instance ready for submission.
 
     Raises:
         ValueError: If any component has an unknown or unresolved
@@ -592,7 +602,7 @@ def build_execution_request(template, replacements=None):
     if data_list:
         data = [_build_component(d) for d in data_list]
 
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=executable,
         compute=compute,
         storage=storage,
@@ -623,7 +633,7 @@ def _clean_dict(data):
 def _dump_component(component):
     """Dump a single component using its concrete class serializer.
 
-    Pydantic's ``model_dump`` on the parent ``ExecutionRequest`` serializes
+    Pydantic's ``model_dump`` on the parent ``IvoaExecutionRequest`` serializes
     polymorphic fields using the base class schema, which drops
     subclass-specific fields.  Dumping each component individually
     preserves all fields.
@@ -634,7 +644,7 @@ def _dump_component(component):
 
 
 def format_request_as_dict(request):
-    """Convert an ExecutionRequest to a plain dict preserving all fields.
+    """Convert an IvoaExecutionRequest to a plain dict preserving all fields.
 
     Each component is serialized via its concrete class so that
     subclass-specific fields (e.g. ``image`` on ``DockerContainer``,
@@ -663,7 +673,7 @@ def format_request_as_dict(request):
 
 
 def format_request_yaml(request):
-    """Serialize an ExecutionRequest to YAML for review.
+    """Serialize an IvoaExecutionRequest to YAML for review.
 
     None-valued fields and empty collections are omitted for readability.
     """

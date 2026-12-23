@@ -48,6 +48,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 11,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -78,14 +88,14 @@ Usage:
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    AbstractExecutionSession,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaAbstractExecutionSession,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.simple_compute_cores import SimpleComputeCores
-from calycopis_openapi_client.models.simple_compute_memory import SimpleComputeMemory
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_simple_compute_cores import IvoaSimpleComputeCores
+from calycopis_openapi_client.models.ivoa_simple_compute_memory import IvoaSimpleComputeMemory
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -119,8 +129,8 @@ def _make_cantliei_executable(name: str = "cantliei-direct", pause_seconds: int 
     consistent with the docker platform tests.
     """
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -141,24 +151,24 @@ class TestDirectExecutionBasic:
     def test_direct_execution_returns_session(self, client):
         """
         A direct execution request should return an
-        AbstractExecutionSession (not an OfferSetResponse).
+        IvoaAbstractExecutionSession (not an IvoaOfferSetResponse).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-basic",
                 pause_seconds=5,
             ),
         )
         session = client.direct_execute(request)
-        assert isinstance(session, AbstractExecutionSession), (
-            f"Expected AbstractExecutionSession, got {type(session)}"
+        assert isinstance(session, IvoaAbstractExecutionSession), (
+            f"Expected IvoaAbstractExecutionSession, got {type(session)}"
         )
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -167,7 +177,7 @@ class TestDirectExecutionBasic:
         """
         The returned session should have a UUID in its metadata.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-uuid",
                 pause_seconds=5,
@@ -179,9 +189,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -191,7 +201,7 @@ class TestDirectExecutionBasic:
         A direct execution session should start at ACCEPTED phase
         (or may have already progressed to PREPARING).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-accepted",
                 pause_seconds=5,
@@ -199,8 +209,8 @@ class TestDirectExecutionBasic:
         )
         session = client.direct_execute(request)
         assert session.phase in (
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.PREPARING,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.PREPARING,
         ), (
             f"Direct execution session should start at ACCEPTED or "
             f"PREPARING, got {session.phase}"
@@ -208,9 +218,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -220,7 +230,7 @@ class TestDirectExecutionBasic:
         The returned session should include the executable with the
         Docker image details from the request.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-executable",
                 pause_seconds=5,
@@ -238,9 +248,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -250,7 +260,7 @@ class TestDirectExecutionBasic:
         The returned session should include a default compute resource
         even when none was explicitly requested.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-compute",
                 pause_seconds=5,
@@ -263,9 +273,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -275,15 +285,15 @@ class TestDirectExecutionBasic:
         A direct execution with explicit compute resources should
         preserve them in the session.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-explicit-compute",
                 pause_seconds=5,
             ),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="mock-direct-compute"),
-                cores=SimpleComputeCores(min=1, max=2),
-                memory=SimpleComputeMemory(min=1, max=2),
+                meta=IvoaComponentMetadata(name="mock-direct-compute"),
+                cores=IvoaSimpleComputeCores(min=1, max=2),
+                memory=IvoaSimpleComputeMemory(min=1, max=2),
             ),
         )
         session = client.direct_execute(request)
@@ -293,9 +303,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -305,7 +315,7 @@ class TestDirectExecutionBasic:
         After direct execution, the session should be retrievable
         via GET /sessions/{uuid}.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-retrievable",
                 pause_seconds=5,
@@ -322,9 +332,9 @@ class TestDirectExecutionBasic:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -352,7 +362,7 @@ class TestDirectExecutionLifecycle:
         A direct execution should progress through the lifecycle
         and reach COMPLETED on the mock platform.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-complete",
                 pause_seconds=5,
@@ -368,7 +378,7 @@ class TestDirectExecutionLifecycle:
             timeout=600.0,
             interval=5.0,
         )
-        assert result.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Direct execution should reach COMPLETED, "
             f"got {result.phase}"
         )
@@ -389,29 +399,29 @@ class TestDirectExecutionVsOfferSet:
         Direct execution should never pass through the OFFERED phase.
         The session should start at ACCEPTED or beyond.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-no-offered",
                 pause_seconds=5,
             ),
         )
         session = client.direct_execute(request)
-        assert session.phase != SimpleExecutionSessionPhase.OFFERED, (
+        assert session.phase != IvoaSimpleExecutionSessionPhase.OFFERED, (
             f"Direct execution should not be in OFFERED phase, "
             f"got {session.phase}"
         )
 
         fetched = client.get_session(session.meta.uuid)
-        assert fetched.phase != SimpleExecutionSessionPhase.OFFERED, (
+        assert fetched.phase != IvoaSimpleExecutionSessionPhase.OFFERED, (
             f"Direct execution session should not be OFFERED on "
             f"subsequent GET, got {fetched.phase}"
         )
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )
@@ -430,7 +440,7 @@ class TestDirectExecutionCancellation:
         A direct execution session should be cancellable before it
         reaches a terminal state.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(
                 "mock-direct-cancel",
                 pause_seconds=60,
@@ -440,9 +450,9 @@ class TestDirectExecutionCancellation:
 
         cancelled = client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED, (
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED, (
             f"Cancelled session should be CANCELLED, "
             f"got {cancelled.phase}"
         )

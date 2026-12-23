@@ -79,11 +79,21 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
 """
-Smoke test: submit an ExecutionRequest to each broker and verify
+Smoke test: submit an IvoaExecutionRequest to each broker and verify
 that distinct cost/metric values are returned on the offers, then
 accept one session per broker and verify the captured container
 stdout and stderr are available through the session connectors.
@@ -106,11 +116,11 @@ from broker_tools.offers import extract_summary
 from broker_tools.output import get_container_output
 from broker_tools.request import build_docker_request
 
-from calycopis_openapi_client.models import OfferSetResponse, SimpleExecutionSessionPhase
+from calycopis_openapi_client.models import IvoaOfferSetResponse, IvoaSimpleExecutionSessionPhase
 
 
 def make_request():
-    """Create an ExecutionRequest that writes known output to both streams."""
+    """Create an IvoaExecutionRequest that writes known output to both streams."""
     return build_docker_request(
         name="smoke-test-exec",
         image=DEMO_IMAGE,
@@ -148,7 +158,7 @@ def verify_connectors(client, broker_name, session_uuid):
     """Accept a session, wait for completion, and verify connector output."""
     from broker_tools.session import session_summary
 
-    client.set_session_phase(UUID(session_uuid), SimpleExecutionSessionPhase.ACCEPTED)
+    client.set_session_phase(UUID(session_uuid), IvoaSimpleExecutionSessionPhase.ACCEPTED)
     session = client.wait_until_terminal(
         UUID(session_uuid), timeout=300.0, interval=5.0
     )
@@ -195,8 +205,8 @@ def main():
             failed += 1
             continue
 
-        if not isinstance(response, OfferSetResponse):
-            print(f"  FAIL: Expected OfferSetResponse, got {type(response).__name__}")
+        if not isinstance(response, IvoaOfferSetResponse):
+            print(f"  FAIL: Expected IvoaOfferSetResponse, got {type(response).__name__}")
             failed += 1
             continue
 

@@ -58,12 +58,22 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
 """Submit requests and format broker offer comparisons."""
 
-from calycopis_openapi_client.models import OfferSetResponse
+from calycopis_openapi_client.models import IvoaOfferSetResponse
 
 from broker_tools.client import BROKER_LABELS, get_brokers, make_client
 
@@ -80,7 +90,7 @@ def _short_label(label: str) -> str:
     return URN_LABELS.get(label, label)
 
 
-def extract_summary(response: OfferSetResponse) -> dict:
+def extract_summary(response: IvoaOfferSetResponse) -> dict:
     """Extract costs, metrics, and session UUID from an offer-set response."""
     summary = {
         "result": response.result,
@@ -127,8 +137,8 @@ def submit_to_all(request) -> dict[str, dict]:
     for name, url in get_brokers().items():
         client = make_client(url)
         response = client.submit_execution(request, follow_redirect=True)
-        if not isinstance(response, OfferSetResponse):
-            raise RuntimeError(f"{name}: expected OfferSetResponse")
+        if not isinstance(response, IvoaOfferSetResponse):
+            raise RuntimeError(f"{name}: expected IvoaOfferSetResponse")
         results[name] = extract_summary(response)
     return results
 

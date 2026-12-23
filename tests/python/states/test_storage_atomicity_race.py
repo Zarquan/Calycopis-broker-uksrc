@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -57,15 +67,15 @@ import pytest
 
 from calycopis_conftest import CALYCOPIS_URL, admin_request
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
-    SimpleComputeCores,
-    SimpleComputeMemory,
-    SimpleStorageSize,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
+    IvoaSimpleStorageSize,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -142,34 +152,34 @@ def _make_request(name, storage_classes):
     if "VOLUME" in storage_classes:
         data.append(
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-http"),
+                meta=IvoaComponentMetadata(name=f"{name}-http"),
                 location=f"https://example.org/data/{name}-http.fits",
             )
         )
     if "BIND" in storage_classes:
         data.append(
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-file"),
+                meta=IvoaComponentMetadata(name=f"{name}-file"),
                 location=f"file:///tmp/{name}-file.dat",
             )
         )
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["1", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=1, max=1),
-            memory=SimpleComputeMemory(min=1, max=1),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=1, max=1),
+            memory=IvoaSimpleComputeMemory(min=1, max=1),
         ),
         data=data,
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration="PT600S",
             ),
         ),
@@ -192,8 +202,8 @@ def _submit_pair(client, storage_classes, tag):
             )
         )
     for response in responses:
-        assert isinstance(response, OfferSetResponse), (
-            f"Expected OfferSetResponse, got {type(response)}"
+        assert isinstance(response, IvoaOfferSetResponse), (
+            f"Expected IvoaOfferSetResponse, got {type(response)}"
         )
     accepted = [
         response for response in responses

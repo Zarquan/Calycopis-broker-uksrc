@@ -48,6 +48,16 @@
 #       "value": 15,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 3,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -89,11 +99,11 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import DockerContainer
 
 from calycopis_conftest import AVAILABLE_OR_LATER_SESSION_PHASES
@@ -127,11 +137,11 @@ PHASE_ORDER = [
 ]
 
 TERMINAL_PHASES = {
-    SimpleExecutionSessionPhase.COMPLETED,
-    SimpleExecutionSessionPhase.FAILED,
-    SimpleExecutionSessionPhase.CANCELLED,
-    SimpleExecutionSessionPhase.REJECTED,
-    SimpleExecutionSessionPhase.EXPIRED,
+    IvoaSimpleExecutionSessionPhase.COMPLETED,
+    IvoaSimpleExecutionSessionPhase.FAILED,
+    IvoaSimpleExecutionSessionPhase.CANCELLED,
+    IvoaSimpleExecutionSessionPhase.REJECTED,
+    IvoaSimpleExecutionSessionPhase.EXPIRED,
 }
 
 
@@ -142,8 +152,8 @@ TERMINAL_PHASES = {
 
 def _make_executable(index: int) -> DockerContainer:
     return DockerContainer(
-        meta=ComponentMetadata(name=f"mock-stress-{index:04d}"),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=f"mock-stress-{index:04d}"),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -209,7 +219,7 @@ class TestMockStress:
         submit_start = time.monotonic()
 
         for i in range(total):
-            request = ExecutionRequest(
+            request = IvoaExecutionRequest(
                 executable=_make_executable(i),
             )
             try:

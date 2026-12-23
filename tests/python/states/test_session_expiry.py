@@ -38,6 +38,16 @@
 #       "value": 5,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -76,11 +86,11 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import DockerContainer
 
@@ -116,8 +126,8 @@ def _expiry_deadline(session):
 def _make_executable(name):
     """Create a DockerContainer executable (not run unless the session runs)."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -130,12 +140,12 @@ def _submit_offer(client, name):
     Submit an offer-set request and return the first offer.
     The offer is returned in the OFFERED phase and is not accepted.
     """
-    request = ExecutionRequest(
+    request = IvoaExecutionRequest(
         executable=_make_executable(name),
     )
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     assert response.offers is not None, "Offer-set response should have offers"
     assert len(response.offers) > 0, "Offer-set response should have at least one offer"
@@ -187,7 +197,7 @@ def test_offered_session_becomes_expired(client, database):
     offer = _submit_offer(client, "states-expire-offered")
     session_uuid = offer.meta.uuid
 
-    assert offer.phase == SimpleExecutionSessionPhase.OFFERED, (
+    assert offer.phase == IvoaSimpleExecutionSessionPhase.OFFERED, (
         f"Expected an OFFERED offer, got {offer.phase}"
     )
     deadline = _expiry_deadline(offer)
@@ -196,10 +206,10 @@ def test_offered_session_becomes_expired(client, database):
     expired = _wait_for_phase(
         client,
         session_uuid,
-        [SimpleExecutionSessionPhase.EXPIRED],
+        [IvoaSimpleExecutionSessionPhase.EXPIRED],
         deadline,
     )
-    assert expired.phase == SimpleExecutionSessionPhase.EXPIRED, (
+    assert expired.phase == IvoaSimpleExecutionSessionPhase.EXPIRED, (
         f"Expected EXPIRED, got {expired.phase}"
     )
 
@@ -207,7 +217,7 @@ def test_offered_session_becomes_expired(client, database):
     # must not flip the session to FAILED/COMPLETED.
     time.sleep(5)
     again = client.get_session(session_uuid)
-    assert again.phase == SimpleExecutionSessionPhase.EXPIRED, (
+    assert again.phase == IvoaSimpleExecutionSessionPhase.EXPIRED, (
         f"EXPIRED session should stay EXPIRED, got {again.phase}"
     )
 
@@ -233,9 +243,9 @@ def test_rejected_and_accepted_sessions_are_not_expired(client, database):
     rejected_offer = _submit_offer(client, "states-expire-rejected")
     rejected_session = client.set_session_phase(
         rejected_offer.meta.uuid,
-        SimpleExecutionSessionPhase.REJECTED,
+        IvoaSimpleExecutionSessionPhase.REJECTED,
     )
-    assert rejected_session.phase == SimpleExecutionSessionPhase.REJECTED, (
+    assert rejected_session.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
         f"Expected REJECTED, got {rejected_session.phase}"
     )
 
@@ -243,9 +253,9 @@ def test_rejected_and_accepted_sessions_are_not_expired(client, database):
     accepted_offer = _submit_offer(client, "states-expire-accepted")
     accepted_session = client.set_session_phase(
         accepted_offer.meta.uuid,
-        SimpleExecutionSessionPhase.ACCEPTED,
+        IvoaSimpleExecutionSessionPhase.ACCEPTED,
     )
-    assert accepted_session.phase != SimpleExecutionSessionPhase.OFFERED, (
+    assert accepted_session.phase != IvoaSimpleExecutionSessionPhase.OFFERED, (
         "Accepted session should have left the OFFERED phase"
     )
 
@@ -258,12 +268,12 @@ def test_rejected_and_accepted_sessions_are_not_expired(client, database):
 
     final_rejected = client.get_session(rejected_offer.meta.uuid)
     final_accepted = client.get_session(accepted_offer.meta.uuid)
-    assert final_rejected.phase == SimpleExecutionSessionPhase.REJECTED, (
+    assert final_rejected.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
         f"REJECTED session should not be expired, got {final_rejected.phase}"
     )
     assert final_accepted.phase not in (
-        SimpleExecutionSessionPhase.OFFERED,
-        SimpleExecutionSessionPhase.EXPIRED,
+        IvoaSimpleExecutionSessionPhase.OFFERED,
+        IvoaSimpleExecutionSessionPhase.EXPIRED,
     ), (
         f"ACCEPTED session should not be expired, got {final_accepted.phase}"
     )

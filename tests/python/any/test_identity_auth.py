@@ -38,6 +38,16 @@
 #       "value": 7,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -61,11 +71,11 @@ Requires:
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import DockerContainer
 from calycopis_openapi_client.exceptions import UnauthorizedException, ForbiddenException
 
@@ -85,8 +95,8 @@ CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45
 def _make_executable(name="auth-test"):
     """Create a minimal DockerContainer executable."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -105,7 +115,7 @@ class TestAuthEnforcement:
         """
         An unauthenticated POST to /sessions should return 401.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("auth-unauth-post"),
         )
         with pytest.raises((UnauthorizedException, Exception)) as exc_info:
@@ -120,7 +130,7 @@ class TestAuthEnforcement:
         """
         An authenticated POST to /sessions should succeed.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("auth-alice-post"),
         )
         session = alice_client.direct_execute(request)
@@ -130,14 +140,14 @@ class TestAuthEnforcement:
 
         alice_client.set_session_phase(
             session.meta.uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
 
     def test_get_remains_public(self, alice_client, anon_client):
         """
         GET requests should work without authentication.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("auth-public-get"),
         )
         session = alice_client.direct_execute(request)
@@ -149,7 +159,7 @@ class TestAuthEnforcement:
 
         alice_client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
 
 
@@ -164,7 +174,7 @@ class TestOwnershipIsolation:
         """
         Alice should be able to cancel her own session.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("auth-alice-own"),
         )
         session = alice_client.direct_execute(request)
@@ -172,15 +182,15 @@ class TestOwnershipIsolation:
 
         cancelled = alice_client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )
-        assert cancelled.phase == SimpleExecutionSessionPhase.CANCELLED
+        assert cancelled.phase == IvoaSimpleExecutionSessionPhase.CANCELLED
 
     def test_other_user_cannot_update_session(self, alice_client, bob_client):
         """
         Bob should not be able to cancel Alice's session (403 Forbidden).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("auth-alice-bob-isolation"),
         )
         session = alice_client.direct_execute(request)
@@ -189,7 +199,7 @@ class TestOwnershipIsolation:
         with pytest.raises((ForbiddenException, Exception)) as exc_info:
             bob_client.set_session_phase(
                 session_uuid,
-                SimpleExecutionSessionPhase.CANCELLED,
+                IvoaSimpleExecutionSessionPhase.CANCELLED,
             )
 
         if hasattr(exc_info.value, 'status'):
@@ -199,5 +209,5 @@ class TestOwnershipIsolation:
 
         alice_client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.CANCELLED,
+            IvoaSimpleExecutionSessionPhase.CANCELLED,
         )

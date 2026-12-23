@@ -58,6 +58,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 6,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -99,12 +109,12 @@ import urllib.request
 import uuid
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
 from calycopis_openapi_client.wrappers import DockerContainer
 
 from calycopis_conftest import (
@@ -145,8 +155,8 @@ def _make_cantliei_executable(name: str = "cantliei-connector", pause_seconds: i
         exit_code: Exit code the container should return (default: 0).
     """
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -161,8 +171,8 @@ def _make_alpine_echo_executable(name: str = "alpine-echo") -> DockerContainer:
     The container writes 'hello-out' to stdout and 'hello-err' to stderr.
     """
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[ALPINE_IMAGE],
             digest=ALPINE_DIGEST,
         ),
@@ -170,11 +180,11 @@ def _make_alpine_echo_executable(name: str = "alpine-echo") -> DockerContainer:
     )
 
 
-def _submit(client, request: ExecutionRequest) -> OfferSetResponse:
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest) -> IvoaOfferSetResponse:
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -225,13 +235,13 @@ class TestOfferedSessionConnectors:
         stdout/stderr kinds, status PREPARING, protocol HTTP and
         location null.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable("connector-offered", pause_seconds=5),
         )
         response = _submit(client, request)
 
         offer = response.offers[0]
-        assert offer.phase == SimpleExecutionSessionPhase.OFFERED, (
+        assert offer.phase == IvoaSimpleExecutionSessionPhase.OFFERED, (
             f"Expected OFFERED, got {offer.phase}"
         )
 
@@ -261,14 +271,14 @@ class TestSessionConnectorLifecycle:
 
     def _run_session(self, client, name, pause_seconds=3):
         """Submit, accept and return the session uuid."""
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(name, pause_seconds=pause_seconds),
         )
         response = _submit(client, request)
         session_uuid = response.offers[0].meta.uuid
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         return session_uuid
 
@@ -310,9 +320,9 @@ class TestSessionConnectorLifecycle:
         client.wait_for_phase(
             session_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
-                SimpleExecutionSessionPhase.CANCELLED,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.CANCELLED,
             ],
             timeout=300.0,
             interval=2.0,
@@ -331,7 +341,7 @@ class TestSessionConnectorLifecycle:
             timeout=300.0,
             interval=2.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Expected COMPLETED, got {session.phase}"
         )
 
@@ -359,14 +369,14 @@ class TestSessionConnectorEndpoints:
 
     def _run_to_completion(self, client, name, pause_seconds=3):
         """Submit, accept and wait for COMPLETED. Returns the session uuid."""
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_cantliei_executable(name, pause_seconds=pause_seconds),
         )
         response = _submit(client, request)
         session_uuid = response.offers[0].meta.uuid
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         session = wait_for_terminal_after_available(
             client,
@@ -374,7 +384,7 @@ class TestSessionConnectorEndpoints:
             timeout=300.0,
             interval=2.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Expected COMPLETED, got {session.phase}"
         )
         return session_uuid
@@ -415,14 +425,14 @@ class TestSessionConnectorEndpoints:
         stderr should expose that content through the stdout-get and
         stderr-get connector endpoints.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_alpine_echo_executable("connector-alpine-echo"),
         )
         response = _submit(client, request)
         session_uuid = response.offers[0].meta.uuid
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         session = wait_for_terminal_after_available(
             client,
@@ -430,7 +440,7 @@ class TestSessionConnectorEndpoints:
             timeout=300.0,
             interval=2.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Expected COMPLETED, got {session.phase}"
         )
 

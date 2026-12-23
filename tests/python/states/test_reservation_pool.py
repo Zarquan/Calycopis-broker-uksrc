@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -50,11 +60,11 @@ from calycopis_conftest import (
     admin_credentials,
 )
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import DockerContainer
 
@@ -67,8 +77,8 @@ CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45
 def _make_executable(name):
     """Create a DockerContainer executable (not run unless the session runs)."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -78,12 +88,12 @@ def _make_executable(name):
 
 def _submit_offer(client, name):
     """Submit a request and return its first OFFERED session."""
-    request = ExecutionRequest(
+    request = IvoaExecutionRequest(
         executable=_make_executable(name),
     )
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     assert response.offers is not None, "Offer-set response should have offers"
     assert len(response.offers) > 0, "Offer-set response should have at least one offer"
@@ -158,9 +168,9 @@ def test_live_reservations_are_scoped_to_the_pool(client, database):
 
     rejected = client.set_session_phase(
         session_uuid,
-        SimpleExecutionSessionPhase.REJECTED,
+        IvoaSimpleExecutionSessionPhase.REJECTED,
     )
-    assert rejected.phase == SimpleExecutionSessionPhase.REJECTED, (
+    assert rejected.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
         f"Expected REJECTED, got {rejected.phase}"
     )
     assert session_uuid not in database.live_reservation_sessions(default_pool), (

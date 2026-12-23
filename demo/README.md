@@ -1,3 +1,18 @@
+<!--
+  AIMetrics: [
+      {
+      "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-v4.1-flash-1017",
+      "contribution": {
+        "value": 1,
+        "units": "%"
+        }
+      }
+    ]
+-->
+
 # Multi-Broker Costs and Metrics Demonstration
 
 This demonstration deploys four Calycopis Execution Broker instances, each
@@ -227,7 +242,7 @@ Removes all pods, containers, volumes, and networks.
 
 1. **User**: "Run a Docker container that generates 1000 random numbers and computes statistics"
 
-2. **Agent** creates an `ExecutionRequest` and submits to all four brokers
+2. **Agent** creates an `IvoaExecutionRequest` and submits to all four brokers
 
 3. **Agent** presents a comparison table (one column per broker)
 

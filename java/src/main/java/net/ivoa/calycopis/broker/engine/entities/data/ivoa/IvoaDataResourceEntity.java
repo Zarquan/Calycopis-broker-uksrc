@@ -1,7 +1,7 @@
 /*
  * <meta:header>
  *   <meta:licence>
- *     Copyright (C) 2024 University of Manchester.
+ *     Copyright (C) 2026 University of Manchester.
  *
  *     This information is free software: you can redistribute it and/or modify
  *     it under the terms of the GNU General Public License as published by
@@ -27,6 +27,16 @@
  *       "value": 2,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 6,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -47,11 +57,10 @@ import net.ivoa.calycopis.broker.engine.entities.session.simple.SimpleExecutionS
 import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservationEntity;
 import net.ivoa.calycopis.broker.engine.util.URIBuilder;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractDataResource;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataLinkItem;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataResource;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataResourceBlock;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaObsCoreItem;
-import net.ivoa.calycopis.openapi.spring.model.IvoaSkaoDataResource;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataLinkItem;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataResourceBlock;
+import net.ivoa.calycopis.openapi.spring.model.IvoaObsCoreItem;
+import net.ivoa.calycopis.openapi.spring.model.SkaoDataResource;
 
 /**
  * An IvoaDataResource entity.
@@ -97,8 +106,9 @@ implements IvoaDataResource
             result
             );
 
-        final IvoaIvoaDataResource validated = (IvoaIvoaDataResource) result.getObject();
-        final IvoaIvoaDataResourceBlock ivoa = validated.getIvoa();
+        final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource validated
+            = (net.ivoa.calycopis.openapi.spring.model.IvoaDataResource) result.getObject();
+        final IvoaDataResourceBlock ivoa = validated.getIvoa();
 
         if (null != ivoa)
             {
@@ -120,7 +130,7 @@ implements IvoaDataResource
         final SimpleExecutionSessionEntity session,
         final AbstractStorageReservationEntity storage,
         final AbstractDataResourceValidator.Result result,
-        final IvoaSkaoDataResource validated
+        final SkaoDataResource validated
         ){
         super(
             session,
@@ -128,7 +138,7 @@ implements IvoaDataResource
             result
             );
 
-        IvoaIvoaDataResourceBlock ivoa = validated.getIvoa();
+        IvoaDataResourceBlock ivoa = validated.getIvoa();
         if (null != ivoa)
             {
             this.ivoid = ivoa.getIvoid();
@@ -157,7 +167,7 @@ implements IvoaDataResource
             super();
             }
 
-        public ObsCoreImpl(final IvoaIvoaObsCoreItem template)
+        public ObsCoreImpl(final IvoaObsCoreItem template)
             {
             super();
             if (null != template)
@@ -173,9 +183,9 @@ implements IvoaDataResource
                 }
             }
 
-        public IvoaIvoaObsCoreItem getIvoaBean()
+        public IvoaObsCoreItem getIvoaBean()
             {
-            IvoaIvoaObsCoreItem bean = new IvoaIvoaObsCoreItem();
+            IvoaObsCoreItem bean = new IvoaObsCoreItem();
             bean.setObsId(this.obsId);
             bean.setObsCollection(this.obsCollection);
             bean.setObsPublisherDid(this.obsPublisherDid);
@@ -261,7 +271,7 @@ implements IvoaDataResource
             super();
             }
 
-        public DataLinkImpl(final IvoaIvoaDataLinkItem template)
+        public DataLinkImpl(final IvoaDataLinkItem template)
             {
             super();
             if (null != template)
@@ -281,9 +291,9 @@ implements IvoaDataResource
                 }
             }
         @Override
-        public IvoaIvoaDataLinkItem getIvoaBean()
+        public IvoaDataLinkItem getIvoaBean()
             {
-            IvoaIvoaDataLinkItem bean = new IvoaIvoaDataLinkItem();
+            IvoaDataLinkItem bean = new IvoaDataLinkItem();
             bean.setID(this.dataLinkId);
             bean.setAccessUrl(this.dataLinkAccessUrl);
             bean.setServiceDef(this.dataLinkServiceDef);
@@ -395,7 +405,7 @@ implements IvoaDataResource
     public IvoaAbstractDataResource makeBean(final URIBuilder builder)
         {
         return this.fillBean(
-            new IvoaIvoaDataResource().meta(
+            new net.ivoa.calycopis.openapi.spring.model.IvoaDataResource().meta(
                 this.makeMeta(
                     builder
                     )
@@ -403,7 +413,9 @@ implements IvoaDataResource
             );
         }
 
-    protected IvoaIvoaDataResource fillBean(final IvoaIvoaDataResource bean)
+    protected net.ivoa.calycopis.openapi.spring.model.IvoaDataResource fillBean(
+        final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource bean
+        )
         {
         super.fillBean(bean);
         fillIvoaBlock(bean);
@@ -412,12 +424,12 @@ implements IvoaDataResource
 
     /**
      * Fill the ivoa block on a SkaoDataResource bean.
-     * IvoaSkaoDataResource is now a sibling of IvoaIvoaDataResource
+     * The generated SkaoDataResource is now a sibling of the generated IvoaDataResource
      * (both extend IvoaAbstractDataResource), so it needs its own
      * fillBean overload.
      *
      */
-    protected IvoaSkaoDataResource fillBean(final IvoaSkaoDataResource bean)
+    protected SkaoDataResource fillBean(final SkaoDataResource bean)
         {
         super.fillBean(bean);
         fillIvoaBlock(bean);
@@ -426,13 +438,15 @@ implements IvoaDataResource
 
     /**
      * Shared helper to populate the ivoa block on any data resource
-     * that has setIvoa(IvoaIvoaDataResourceBlock).
-     * Both IvoaIvoaDataResource and IvoaSkaoDataResource have this method.
+     * that has setIvoa(IvoaDataResourceBlock).
+     * Both generated models have this method.
      *
      */
-    private void fillIvoaBlock(final IvoaIvoaDataResource bean)
+    private void fillIvoaBlock(
+        final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource bean
+        )
         {
-        IvoaIvoaDataResourceBlock block = new IvoaIvoaDataResourceBlock();
+        IvoaDataResourceBlock block = new IvoaDataResourceBlock();
         bean.setIvoa(
             block
             );
@@ -453,9 +467,9 @@ implements IvoaDataResource
             }
         }
 
-    private void fillIvoaBlock(final IvoaSkaoDataResource bean)
+    private void fillIvoaBlock(final SkaoDataResource bean)
         {
-        IvoaIvoaDataResourceBlock block = new IvoaIvoaDataResourceBlock();
+        IvoaDataResourceBlock block = new IvoaDataResourceBlock();
         bean.setIvoa(
             block
             );

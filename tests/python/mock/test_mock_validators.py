@@ -68,6 +68,16 @@
 #       "value": 5,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 12,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -102,20 +112,20 @@ Usage:
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.docker_internal_port import DockerInternalPort
-from calycopis_openapi_client.models.docker_network_port import DockerNetworkPort
-from calycopis_openapi_client.models.docker_network_spec import DockerNetworkSpec
-from calycopis_openapi_client.models.simple_compute_cores import SimpleComputeCores
-from calycopis_openapi_client.models.simple_compute_memory import SimpleComputeMemory
-from calycopis_openapi_client.models.simple_storage_size import SimpleStorageSize
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_docker_internal_port import IvoaDockerInternalPort
+from calycopis_openapi_client.models.ivoa_docker_network_port import IvoaDockerNetworkPort
+from calycopis_openapi_client.models.ivoa_docker_network_spec import IvoaDockerNetworkSpec
+from calycopis_openapi_client.models.ivoa_simple_compute_cores import IvoaSimpleComputeCores
+from calycopis_openapi_client.models.ivoa_simple_compute_memory import IvoaSimpleComputeMemory
+from calycopis_openapi_client.models.ivoa_simple_storage_size import IvoaSimpleStorageSize
 from calycopis_openapi_client.models.ivoa_data_resource_block import IvoaDataResourceBlock
 from calycopis_openapi_client.models.skao_data_resource_block import SkaoDataResourceBlock
 from calycopis_openapi_client.models.skao_replica_item import SkaoReplicaItem
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     IvoaDataResource,
@@ -132,11 +142,11 @@ from calycopis_openapi_client.wrappers import (
 # Helper functions
 # ---------------------------------------------------------------------------
 
-def _submit(client: ExecutionBrokerClient, request: ExecutionRequest) -> OfferSetResponse:
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client: ExecutionBrokerClient, request: IvoaExecutionRequest) -> IvoaOfferSetResponse:
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
@@ -145,8 +155,8 @@ def _submit(client: ExecutionBrokerClient, request: ExecutionRequest) -> OfferSe
 def _make_docker_executable(name: str = "test-container") -> DockerContainer:
     """Helper: create a minimal valid DockerContainer executable."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
             digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
         ),
@@ -159,12 +169,12 @@ def _make_jupyter_executable(
 ) -> JupyterNotebook:
     """Helper: create a minimal valid JupyterNotebook executable."""
     return JupyterNotebook(
-        meta=ComponentMetadata(name=name),
+        meta=IvoaComponentMetadata(name=name),
         location=location,
     )
 
 
-def _assert_accepted(response: OfferSetResponse, msg: str = ""):
+def _assert_accepted(response: IvoaOfferSetResponse, msg: str = ""):
     """Assert that the response result is YES with at least one offer."""
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. {msg} "
@@ -175,7 +185,7 @@ def _assert_accepted(response: OfferSetResponse, msg: str = ""):
     )
 
 
-def _assert_rejected(response: OfferSetResponse, msg: str = ""):
+def _assert_rejected(response: IvoaOfferSetResponse, msg: str = ""):
     """Assert that the response result is NO (validation failed)."""
     assert response.result == "NO", (
         f"Expected NO, got {response.result}. {msg} "
@@ -205,20 +215,20 @@ class TestDockerContainerValidation:
         A DockerContainer with valid network port configuration
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-valid-network"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-valid-network"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/myapp",
-                            internal=DockerInternalPort(port=8080),
+                            internal=IvoaDockerInternalPort(port=8080),
                         ),
                     ]
                 ),
@@ -232,20 +242,20 @@ class TestDockerContainerValidation:
         A DockerContainer with an excluded network port path
         ("/badpath") should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-bad-path"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-bad-path"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/badpath",
-                            internal=DockerInternalPort(port=8080),
+                            internal=IvoaDockerInternalPort(port=8080),
                         ),
                     ]
                 ),
@@ -259,20 +269,20 @@ class TestDockerContainerValidation:
         A DockerContainer with the other excluded port path
         ("/alsobadpath") should also be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-also-bad-path"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-also-bad-path"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/alsobadpath",
-                            internal=DockerInternalPort(port=8080),
+                            internal=IvoaDockerInternalPort(port=8080),
                         ),
                     ]
                 ),
@@ -286,20 +296,20 @@ class TestDockerContainerValidation:
         A DockerContainer with a excluded port number (1234)
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-bad-port-1234"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-bad-port-1234"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/myapp",
-                            internal=DockerInternalPort(port=1234),
+                            internal=IvoaDockerInternalPort(port=1234),
                         ),
                     ]
                 ),
@@ -313,20 +323,20 @@ class TestDockerContainerValidation:
         A DockerContainer with the other excluded port number (5678)
         should also be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-bad-port-5678"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-bad-port-5678"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/myapp",
-                            internal=DockerInternalPort(port=5678),
+                            internal=IvoaDockerInternalPort(port=5678),
                         ),
                     ]
                 ),
@@ -340,10 +350,10 @@ class TestDockerContainerValidation:
         A DockerContainer requesting privileged execution
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-privileged"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-privileged"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
@@ -358,20 +368,20 @@ class TestDockerContainerValidation:
         A DockerContainer with an unsupported network protocol
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-bad-protocol"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-bad-protocol"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="FTP",
                             path="/myapp",
-                            internal=DockerInternalPort(port=8080),
+                            internal=IvoaDockerInternalPort(port=8080),
                         ),
                     ]
                 ),
@@ -385,20 +395,20 @@ class TestDockerContainerValidation:
         A DockerContainer with a negative port number
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=DockerContainer(
-                meta=ComponentMetadata(name="docker-negative-port"),
-                image=DockerImageSpec(
+                meta=IvoaComponentMetadata(name="docker-negative-port"),
+                image=IvoaDockerImageSpec(
                     locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
                     digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
                 ),
-                network=DockerNetworkSpec(
+                network=IvoaDockerNetworkSpec(
                     ports=[
-                        DockerNetworkPort(
+                        IvoaDockerNetworkPort(
                             access=True,
                             protocol="HTTP",
                             path="/myapp",
-                            internal=DockerInternalPort(port=-1),
+                            internal=IvoaDockerInternalPort(port=-1),
                         ),
                     ]
                 ),
@@ -425,7 +435,7 @@ class TestJupyterNotebookValidation:
         A JupyterNotebook with a valid location
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_jupyter_executable(
                 name="notebook-valid",
                 location="http://example.com/valid-notebook.ipynb",
@@ -451,7 +461,7 @@ class TestJupyterNotebookValidation:
         """
         A JupyterNotebook with an excluded location should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_jupyter_executable(
                 name="notebook-excluded",
                 location="http://example.com/excluded-one.ipynb",
@@ -465,9 +475,9 @@ class TestJupyterNotebookValidation:
         A JupyterNotebook with no location should be rejected
         (location is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=JupyterNotebook(
-                meta=ComponentMetadata(name="notebook-no-location"),
+                meta=IvoaComponentMetadata(name="notebook-no-location"),
             ),
         )
         response = _submit(client, request)
@@ -492,12 +502,12 @@ class TestSimpleComputeResourceValidation:
         A compute resource with cores and memory within limits
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-valid"),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="valid-compute"),
-                cores=SimpleComputeCores(min=4, max=8),
-                memory=SimpleComputeMemory(min=2, max=4),
+                meta=IvoaComponentMetadata(name="valid-compute"),
+                cores=IvoaSimpleComputeCores(min=4, max=8),
+                memory=IvoaSimpleComputeMemory(min=2, max=4),
             ),
         )
         response = _submit(client, request)
@@ -508,7 +518,7 @@ class TestSimpleComputeResourceValidation:
         A request with no explicit compute resource should be accepted
         (server creates a default).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-default"),
         )
         response = _submit(client, request)
@@ -519,11 +529,11 @@ class TestSimpleComputeResourceValidation:
         A compute resource requesting minimum cores above the limit (16)
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-cores-over"),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="cores-over-limit"),
-                cores=SimpleComputeCores(min=20, max=20),
+                meta=IvoaComponentMetadata(name="cores-over-limit"),
+                cores=IvoaSimpleComputeCores(min=20, max=20),
             ),
         )
         response = _submit(client, request)
@@ -534,11 +544,11 @@ class TestSimpleComputeResourceValidation:
         A compute resource where max cores exceeds the limit but min cores
         is within the limit should still be accepted (max gets capped).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-cores-capped"),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="cores-capped"),
-                cores=SimpleComputeCores(min=4, max=32),
+                meta=IvoaComponentMetadata(name="cores-capped"),
+                cores=IvoaSimpleComputeCores(min=4, max=32),
             ),
         )
         response = _submit(client, request)
@@ -549,11 +559,11 @@ class TestSimpleComputeResourceValidation:
         A compute resource requesting minimum memory above the limit (16 GiB)
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-memory-over"),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="memory-over-limit"),
-                memory=SimpleComputeMemory(min=20, max=20),
+                meta=IvoaComponentMetadata(name="memory-over-limit"),
+                memory=IvoaSimpleComputeMemory(min=20, max=20),
             ),
         )
         response = _submit(client, request)
@@ -564,11 +574,11 @@ class TestSimpleComputeResourceValidation:
         A compute resource where max memory exceeds the limit but min memory
         is within the limit should still be accepted (max gets capped).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("compute-memory-capped"),
             compute=SimpleComputeResource(
-                meta=ComponentMetadata(name="memory-capped"),
-                memory=SimpleComputeMemory(min=4, max=32),
+                meta=IvoaComponentMetadata(name="memory-capped"),
+                memory=IvoaSimpleComputeMemory(min=4, max=32),
             ),
         )
         response = _submit(client, request)
@@ -591,17 +601,17 @@ class TestSimpleStorageResourceValidation:
         """
         A storage resource with size within the limit should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("storage-valid"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="valid-storage"),
-                    size=SimpleStorageSize(min=100, max=500),
+                    meta=IvoaComponentMetadata(name="valid-storage"),
+                    size=IvoaSimpleStorageSize(min=100, max=500),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="storage-test-data"),
+                    meta=IvoaComponentMetadata(name="storage-test-data"),
                     storage="valid-storage",
                     location="https://example.org/data/test.fits",
                 ),
@@ -615,17 +625,17 @@ class TestSimpleStorageResourceValidation:
         A storage resource requesting minimum size above the limit (1000)
         should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("storage-size-over"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="big-storage"),
-                    size=SimpleStorageSize(min=2000, max=2000),
+                    meta=IvoaComponentMetadata(name="big-storage"),
+                    size=IvoaSimpleStorageSize(min=2000, max=2000),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="storage-size-data"),
+                    meta=IvoaComponentMetadata(name="storage-size-data"),
                     storage="big-storage",
                     location="https://example.org/data/test.fits",
                 ),
@@ -639,17 +649,17 @@ class TestSimpleStorageResourceValidation:
         A storage resource where max size exceeds the limit but min size
         is within the limit should still be accepted (max gets capped).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("storage-size-capped"),
             storage=[
                 SimpleStorageResource(
-                    meta=ComponentMetadata(name="capped-storage"),
-                    size=SimpleStorageSize(min=100, max=5000),
+                    meta=IvoaComponentMetadata(name="capped-storage"),
+                    size=IvoaSimpleStorageSize(min=100, max=5000),
                 ),
             ],
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="storage-cap-data"),
+                    meta=IvoaComponentMetadata(name="storage-cap-data"),
                     storage="capped-storage",
                     location="https://example.org/data/test.fits",
                 ),
@@ -679,11 +689,11 @@ class TestSimpleDataResourceValidation:
         A SimpleDataResource with a valid (non-excluded) location
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("simple-data-valid"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="valid-data"),
+                    meta=IvoaComponentMetadata(name="valid-data"),
                     location="https://example.org/data/good-file.fits",
                 ),
             ],
@@ -695,11 +705,11 @@ class TestSimpleDataResourceValidation:
         """
         A SimpleDataResource with an excluded location should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("simple-data-excluded"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="excluded-data"),
+                    meta=IvoaComponentMetadata(name="excluded-data"),
                     location="http://example.com/excluded.dat",
                 ),
             ],
@@ -712,11 +722,11 @@ class TestSimpleDataResourceValidation:
         A SimpleDataResource with the other excluded location
         should also be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("simple-data-excluded"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="excluded-data"),
+                    meta=IvoaComponentMetadata(name="excluded-data"),
                     location="http://example.com/excluded.vot",
                 ),
             ],
@@ -729,11 +739,11 @@ class TestSimpleDataResourceValidation:
         A SimpleDataResource with no location should be rejected
         (location is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("simple-data-no-location"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="no-location-data"),
+                    meta=IvoaComponentMetadata(name="no-location-data"),
                 ),
             ],
         )
@@ -761,11 +771,11 @@ class TestAmazonS3DataResourceValidation:
         An S3DataResource with valid (non-excluded) endpoint
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-valid"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="valid-s3"),
+                    meta=IvoaComponentMetadata(name="valid-s3"),
                     endpoint="https://s3.valid.example.com",
                     template="https://s3.valid.example.com/{bucket}/{object}",
                     bucket="my-bucket",
@@ -780,11 +790,11 @@ class TestAmazonS3DataResourceValidation:
         """
         An S3DataResource with an excluded endpoint should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-excluded"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="excluded-s3"),
+                    meta=IvoaComponentMetadata(name="excluded-s3"),
                     endpoint="https://s3.excluded-one.example.com",
                     template="https://s3.excluded-one.example.com/{bucket}/{object}",
                     bucket="my-bucket",
@@ -799,11 +809,11 @@ class TestAmazonS3DataResourceValidation:
         """
         An S3DataResource with an excluded endpoint should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-forbidden"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="forbidden-s3"),
+                    meta=IvoaComponentMetadata(name="forbidden-s3"),
                     endpoint="https://s3.excluded-two.example.com",
                     template="https://s3.excluded-two.example.com/{bucket}/{object}",
                     bucket="my-bucket",
@@ -819,11 +829,11 @@ class TestAmazonS3DataResourceValidation:
         An S3DataResource with no endpoint should be rejected
         (endpoint is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-no-endpoint"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="no-endpoint-s3"),
+                    meta=IvoaComponentMetadata(name="no-endpoint-s3"),
                     template="https://s3.example.com/{bucket}/{object}",
                     bucket="my-bucket",
                 ),
@@ -837,11 +847,11 @@ class TestAmazonS3DataResourceValidation:
         An S3DataResource with no template should be rejected
         (template is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-no-template"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="no-template-s3"),
+                    meta=IvoaComponentMetadata(name="no-template-s3"),
                     endpoint="https://s3.valid.example.com",
                     bucket="my-bucket",
                 ),
@@ -855,11 +865,11 @@ class TestAmazonS3DataResourceValidation:
         An S3DataResource with no bucket should be rejected
         (bucket is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("s3-data-no-bucket"),
             data=[
                 S3DataResource(
-                    meta=ComponentMetadata(name="no-bucket-s3"),
+                    meta=IvoaComponentMetadata(name="no-bucket-s3"),
                     endpoint="https://s3.valid.example.com",
                     template="https://s3.valid.example.com/{bucket}/{object}",
                 ),
@@ -889,11 +899,11 @@ class TestIvoaDataResourceValidation:
         An IvoaDataResource with a valid ivoid
         should be accepted.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("ivoa-data-valid"),
             data=[
                 IvoaDataResource(
-                    meta=ComponentMetadata(name="valid-ivoa"),
+                    meta=IvoaComponentMetadata(name="valid-ivoa"),
                     ivoa=IvoaDataResourceBlock(
                         ivoid="ivo://example.com/valid-resource",
                     ),
@@ -908,11 +918,11 @@ class TestIvoaDataResourceValidation:
         """
         An IvoaDataResource with an excluded ivoid should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("ivoa-data-excluded"),
             data=[
                 IvoaDataResource(
-                    meta=ComponentMetadata(name="excluded-ivoa"),
+                    meta=IvoaComponentMetadata(name="excluded-ivoa"),
                     ivoa=IvoaDataResourceBlock(
                         ivoid="ivo://example.com/excluded",
                     ),
@@ -926,11 +936,11 @@ class TestIvoaDataResourceValidation:
         """
         An IvoaDataResource with a forbidden ivoid should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("ivoa-data-forbidden"),
             data=[
                 IvoaDataResource(
-                    meta=ComponentMetadata(name="forbidden-ivoa"),
+                    meta=IvoaComponentMetadata(name="forbidden-ivoa"),
                     ivoa=IvoaDataResourceBlock(
                         ivoid="ivo://example.com/forbidden",
                     ),
@@ -945,11 +955,11 @@ class TestIvoaDataResourceValidation:
         An IvoaDataResource with no ivoid should be rejected
         (ivoid is required).
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("ivoa-data-no-ivoid"),
             data=[
                 IvoaDataResource(
-                    meta=ComponentMetadata(name="no-ivoid-ivoa"),
+                    meta=IvoaComponentMetadata(name="no-ivoid-ivoa"),
                     ivoa=IvoaDataResourceBlock(),
                 ),
             ],
@@ -961,11 +971,11 @@ class TestIvoaDataResourceValidation:
         """
         An IvoaDataResource with no ivoa metadata block should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("ivoa-data-no-block"),
             data=[
                 IvoaDataResource(
-                    meta=ComponentMetadata(name="no-block-ivoa"),
+                    meta=IvoaComponentMetadata(name="no-block-ivoa"),
                 ),
             ],
         )
@@ -992,11 +1002,11 @@ class TestSkaoDataResourceValidation:
         """
         A SkaoDataResource with an excluded namespace should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("skao-data-excluded"),
             data=[
                 SkaoDataResource(
-                    meta=ComponentMetadata(name="skao-data-excluded-one"),
+                    meta=IvoaComponentMetadata(name="skao-data-excluded-one"),
                     ivoa=IvoaDataResourceBlock(
                         ivoid="ivo://skao.int/skao-data-excluded-one",
                     ),
@@ -1022,11 +1032,11 @@ class TestSkaoDataResourceValidation:
         """
         A SkaoDataResource with an excluded namespace should be rejected.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_docker_executable("skao-data-excluded-two"),
             data=[
                 SkaoDataResource(
-                    meta=ComponentMetadata(name="skao-data-excluded-two"),
+                    meta=IvoaComponentMetadata(name="skao-data-excluded-two"),
                     ivoa=IvoaDataResourceBlock(
                         ivoid="ivo://skao.int/skao-data-excluded-two",
                     ),
