@@ -78,6 +78,16 @@
 #       "value": 4,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -108,11 +118,11 @@ import docker
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -211,8 +221,8 @@ def _get_session_stdout(session) -> str:
 def _make_http_volume_request(
     name: str = "http-vol",
     data_url: str = None,
-) -> ExecutionRequest:
-    """Build an ExecutionRequest that runs the androcles container
+) -> IvoaExecutionRequest:
+    """Build an IvoaExecutionRequest that runs the androcles container
     with an http:// data resource mounted via a Docker volume at /input.
 
     The androcles container computes the MD5 of /input/content
@@ -221,10 +231,10 @@ def _make_http_volume_request(
     if data_url is None:
         data_url = HTTP_TEST_URL
 
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[ANDROCLES_IMAGE],
                 digest=ANDROCLES_DIGEST,
             ),
@@ -233,12 +243,12 @@ def _make_http_volume_request(
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=data_url,
             ),
         ],
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
             volumes=[
                 SimpleVolumeMount(
                     resource=f"{name}-data",
@@ -284,7 +294,7 @@ class TestDockerVolumeMount:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         result = wait_for_terminal_after_available(
@@ -293,7 +303,7 @@ class TestDockerVolumeMount:
             timeout=PHASE_TIMEOUT,
             interval=5.0,
         )
-        assert result.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {result.phase}"
         )
 
@@ -315,7 +325,7 @@ class TestDockerVolumeMount:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -324,7 +334,7 @@ class TestDockerVolumeMount:
             timeout=PHASE_TIMEOUT,
             interval=5.0,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {session.phase}"
         )
 

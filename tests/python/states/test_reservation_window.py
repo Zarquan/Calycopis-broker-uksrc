@@ -38,6 +38,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 5,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -83,15 +93,15 @@ import pytest
 from calycopis_conftest import enabled_pool_allocation
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
 )
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.simple_compute_cores import SimpleComputeCores
-from calycopis_openapi_client.models.simple_compute_memory import SimpleComputeMemory
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_simple_compute_cores import IvoaSimpleComputeCores
+from calycopis_openapi_client.models.ivoa_simple_compute_memory import IvoaSimpleComputeMemory
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -132,28 +142,28 @@ CONFIG_HELP = (
 
 def _make_request(name):
     """A 1-core immediate request for the cantliei container."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["5", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(
                 min=TEST_CAPACITY_CORES,
                 max=TEST_CAPACITY_CORES,
             ),
-            memory=SimpleComputeMemory(
+            memory=IvoaSimpleComputeMemory(
                 min=TEST_CAPACITY_MEMORY,
                 max=TEST_CAPACITY_MEMORY,
             ),
         ),
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration=f"PT{REQUEST_DURATION_SECONDS}S",
             ),
         ),
@@ -244,10 +254,10 @@ def _request_span(response):
 
 
 def _submit(client, request):
-    """Submit a request and return the OfferSetResponse."""
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected an OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected an IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 

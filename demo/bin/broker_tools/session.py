@@ -58,6 +58,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 1,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -65,7 +75,7 @@
 
 from uuid import UUID
 
-from calycopis_openapi_client.models import SimpleExecutionSessionPhase
+from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
 
 from broker_tools.client import get_brokers, make_client
 from broker_tools.output import get_container_output
@@ -88,7 +98,7 @@ def accept_and_monitor(
         raise RuntimeError(f"Unknown broker: {broker}")
 
     client = make_client(brokers[broker])
-    client.set_session_phase(UUID(session_uuid), SimpleExecutionSessionPhase.ACCEPTED)
+    client.set_session_phase(UUID(session_uuid), IvoaSimpleExecutionSessionPhase.ACCEPTED)
     session = client.wait_until_terminal(UUID(session_uuid), timeout=timeout, interval=interval)
 
     summary = session_summary(session)

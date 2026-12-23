@@ -108,6 +108,16 @@
 #       "value": 15,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -142,11 +152,11 @@ import docker
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -404,8 +414,8 @@ def _get_session_stdout(session) -> str:
 def _make_androcles_request(
     name: str = "androcles-md5",
     file_url: str = None,
-) -> ExecutionRequest:
-    """Build an ExecutionRequest that runs the androcles container
+) -> IvoaExecutionRequest:
+    """Build an IvoaExecutionRequest that runs the androcles container
     with a file:// data resource bind-mounted at /input.
 
     The default CMD ["md5sum", "json"] tells androcles to compute
@@ -414,10 +424,10 @@ def _make_androcles_request(
     if file_url is None:
         file_url = f"file://{BIND_MOUNT_HOST_PATH}"
 
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[ANDROCLES_IMAGE],
                 digest=ANDROCLES_DIGEST,
             ),
@@ -425,12 +435,12 @@ def _make_androcles_request(
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=file_url,
             ),
         ],
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
             volumes=[
                 SimpleVolumeMount(
                     resource=f"{name}-data",
@@ -445,8 +455,8 @@ def _make_androcles_request(
 def _make_androcles_sha256_request(
     name: str = "androcles-sha256",
     data_url: str = None,
-) -> ExecutionRequest:
-    """Build an ExecutionRequest that runs the androcles container
+) -> IvoaExecutionRequest:
+    """Build an IvoaExecutionRequest that runs the androcles container
     with an http:// data resource downloaded into a Docker volume
     and mounted at /input.
 
@@ -458,10 +468,10 @@ def _make_androcles_sha256_request(
     if data_url is None:
         data_url = HTTP_SHA256_URL
 
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[ANDROCLES_IMAGE],
                 digest=ANDROCLES_DIGEST,
             ),
@@ -470,12 +480,12 @@ def _make_androcles_sha256_request(
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=data_url,
             ),
         ],
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
             volumes=[
                 SimpleVolumeMount(
                     resource=f"{name}-data",
@@ -510,7 +520,7 @@ class TestAndroclesMd5:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         result = wait_for_terminal_after_available(
@@ -520,7 +530,7 @@ class TestAndroclesMd5:
             interval=5.0,
             available_timeout=AVAILABLE_TIMEOUT,
         )
-        assert result.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {result.phase}"
         )
 
@@ -542,7 +552,7 @@ class TestAndroclesMd5:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -552,7 +562,7 @@ class TestAndroclesMd5:
             interval=5.0,
             available_timeout=AVAILABLE_TIMEOUT,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {session.phase}"
         )
 
@@ -617,7 +627,7 @@ class TestAndroclesSha256Http:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         result = wait_for_terminal_after_available(
@@ -627,7 +637,7 @@ class TestAndroclesSha256Http:
             interval=5.0,
             available_timeout=AVAILABLE_TIMEOUT,
         )
-        assert result.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {result.phase}"
         )
 
@@ -652,7 +662,7 @@ class TestAndroclesSha256Http:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         session = wait_for_terminal_after_available(
@@ -662,7 +672,7 @@ class TestAndroclesSha256Http:
             interval=5.0,
             available_timeout=AVAILABLE_TIMEOUT,
         )
-        assert session.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {session.phase}"
         )
 

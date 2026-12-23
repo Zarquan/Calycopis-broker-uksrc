@@ -38,6 +38,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 3,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -70,12 +80,12 @@ import pytest
 
 from calycopis_conftest import admin_credentials
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
 )
-from calycopis_openapi_client.models.simple_execution_session_phase import (
-    SimpleExecutionSessionPhase,
+from calycopis_openapi_client.models.ivoa_simple_execution_session_phase import (
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -283,12 +293,12 @@ def _restore_fallback_allocation(pool_uuid: str):
         _create_current_allocation(pool_uuid, 1024)
 
 
-def _request_for_data(name: str, count: int) -> ExecutionRequest:
+def _request_for_data(name: str, count: int) -> IvoaExecutionRequest:
     """A request whose auto-created storage reserves count GiB."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
@@ -296,7 +306,7 @@ def _request_for_data(name: str, count: int) -> ExecutionRequest:
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data-{index}"),
+                meta=IvoaComponentMetadata(name=f"{name}-data-{index}"),
                 location=f"https://example.org/data/{name}-{index}.fits",
             )
             for index in range(count)
@@ -304,8 +314,8 @@ def _request_for_data(name: str, count: int) -> ExecutionRequest:
     )
 
 
-def _submit(client, request: ExecutionRequest):
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest):
+    """Submit a request and return the IvoaOfferSetResponse."""
     return client.submit_execution(request, follow_redirect=True)
 
 
@@ -314,15 +324,15 @@ def _reject_offers(client, response):
     for offer in response.offers:
         client.set_session_phase(
             offer.meta.uuid,
-            SimpleExecutionSessionPhase.REJECTED,
+            IvoaSimpleExecutionSessionPhase.REJECTED,
         )
         client.wait_for_phase(
             offer.meta.uuid,
             {
-                SimpleExecutionSessionPhase.REJECTED,
-                SimpleExecutionSessionPhase.CANCELLED,
-                SimpleExecutionSessionPhase.FAILED,
-                SimpleExecutionSessionPhase.EXPIRED,
+                IvoaSimpleExecutionSessionPhase.REJECTED,
+                IvoaSimpleExecutionSessionPhase.CANCELLED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.EXPIRED,
             },
             timeout=30.0,
             interval=1.0,

@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -51,14 +61,14 @@ import pytest
 
 from calycopis_conftest import admin_request, CALYCOPIS_URL
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
-    SimpleComputeCores,
-    SimpleComputeMemory,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -96,28 +106,28 @@ def race_delay():
 
 
 def _make_request(name):
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["1", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=1, max=1),
-            memory=SimpleComputeMemory(min=1, max=1),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=1, max=1),
+            memory=IvoaSimpleComputeMemory(min=1, max=1),
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-http"),
+                meta=IvoaComponentMetadata(name=f"{name}-http"),
                 location=f"https://example.org/data/{name}-http.fits",
             ),
         ],
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration="PT600S",
             ),
         ),
@@ -164,8 +174,8 @@ def _submit(client, name):
         _make_request(name),
         follow_redirect=True,
     )
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 

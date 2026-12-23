@@ -38,7 +38,18 @@
 #       "value": 10,
 #       "units": "%"
 #       }
-#     }]
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 9,
+#       "units": "%"
+#       }
+#     }
+#   ]
 #
 
 """
@@ -59,15 +70,15 @@ import pytest
 from calycopis_conftest import admin_request
 from calycopis_openapi_client.exceptions import BadRequestException
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
-    SimpleComputeCores,
-    SimpleComputeMemory,
-    SimpleExecutionSessionPhase,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -85,23 +96,23 @@ POLL_INTERVAL_SECONDS = 2
 
 def _make_request(name, file_data=False):
     """A request with compute and one data resource."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["1", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=1, max=1),
-            memory=SimpleComputeMemory(min=1, max=1),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=1, max=1),
+            memory=IvoaSimpleComputeMemory(min=1, max=1),
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=(
                     f"file:///tmp/{name}-data.dat"
                     if file_data
@@ -109,8 +120,8 @@ def _make_request(name, file_data=False):
                 ),
             ),
         ],
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration="PT600S",
             ),
         ),
@@ -122,8 +133,8 @@ def _submit(client, name, file_data=False):
         _make_request(name, file_data=file_data),
         follow_redirect=True,
     )
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
@@ -161,19 +172,19 @@ def test_accept_rejects_and_releases_siblings(client, database):
     siblings = response.offers[1:]
     accepted_session = client.set_session_phase(
         accepted.meta.uuid,
-        SimpleExecutionSessionPhase.ACCEPTED,
+        IvoaSimpleExecutionSessionPhase.ACCEPTED,
     )
-    assert accepted_session.phase == SimpleExecutionSessionPhase.ACCEPTED
+    assert accepted_session.phase == IvoaSimpleExecutionSessionPhase.ACCEPTED
 
     for sibling in siblings:
         deadline = time.monotonic() + RELEASE_TIMEOUT_SECONDS
         last = None
         while time.monotonic() < deadline:
             last = client.get_session(sibling.meta.uuid)
-            if last.phase == SimpleExecutionSessionPhase.REJECTED:
+            if last.phase == IvoaSimpleExecutionSessionPhase.REJECTED:
                 break
             time.sleep(POLL_INTERVAL_SECONDS)
-        assert last.phase == SimpleExecutionSessionPhase.REJECTED, (
+        assert last.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
             f"Sibling [{sibling.meta.uuid}] remained [{last.phase}]"
         )
         assert database.session_phase(sibling.meta.uuid) == "REJECTED"
@@ -205,7 +216,7 @@ def test_accept_refresh_sees_external_phase_change(client, database):
     with pytest.raises(BadRequestException) as error:
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
     assert "Invalid phase transition" in str(error.value)
     assert database.session_phase(session_uuid) == "REJECTED"
@@ -227,7 +238,7 @@ def test_concurrent_accepts_only_one_succeeds(client, database):
         try:
             session = client.set_session_phase(
                 offer.meta.uuid,
-                SimpleExecutionSessionPhase.ACCEPTED,
+                IvoaSimpleExecutionSessionPhase.ACCEPTED,
             )
             return offer.meta.uuid, session, None
         except Exception as error:
@@ -254,10 +265,10 @@ def test_concurrent_accepts_only_one_succeeds(client, database):
         last = None
         while time.monotonic() < deadline:
             last = client.get_session(offer.meta.uuid)
-            if last.phase == SimpleExecutionSessionPhase.REJECTED:
+            if last.phase == IvoaSimpleExecutionSessionPhase.REJECTED:
                 break
             time.sleep(POLL_INTERVAL_SECONDS)
-        assert last.phase == SimpleExecutionSessionPhase.REJECTED, (
+        assert last.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
             f"Sibling [{offer.meta.uuid}] remained [{last.phase}]"
         )
         _wait_for_release_requests(database, offer.meta.uuid)
@@ -280,7 +291,7 @@ def test_storage_failure_rejects_and_releases(client, database):
             )
         request.data.append(
             SimpleDataResource(
-                meta=ComponentMetadata(name="states-release-failure-file"),
+                meta=IvoaComponentMetadata(name="states-release-failure-file"),
                 location="file:///tmp/states-release-failure.dat",
             )
         )
@@ -348,10 +359,10 @@ def test_abandoned_storage_offer_expires(client, database):
     last = None
     while time.monotonic() < deadline:
         last = client.get_session(offer.meta.uuid)
-        if last.phase == SimpleExecutionSessionPhase.EXPIRED:
+        if last.phase == IvoaSimpleExecutionSessionPhase.EXPIRED:
             break
         time.sleep(POLL_INTERVAL_SECONDS)
-    assert last.phase == SimpleExecutionSessionPhase.EXPIRED, (
+    assert last.phase == IvoaSimpleExecutionSessionPhase.EXPIRED, (
         f"Expected EXPIRED, got [{last.phase}]"
     )
     assert database.session_phase(offer.meta.uuid) == "EXPIRED"

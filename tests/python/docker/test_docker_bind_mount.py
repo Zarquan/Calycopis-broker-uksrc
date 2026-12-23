@@ -88,6 +88,16 @@
 #       "value": 2,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -122,14 +132,14 @@ import docker
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.simple_compute_cores import SimpleComputeCores
-from calycopis_openapi_client.models.simple_compute_memory import SimpleComputeMemory
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_simple_compute_cores import IvoaSimpleComputeCores
+from calycopis_openapi_client.models.ivoa_simple_compute_memory import IvoaSimpleComputeMemory
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -202,8 +212,8 @@ def _make_bind_mount_request(
     name: str = "bind-mount-test",
     pause_seconds: int = 10,
     file_url: str = None,
-) -> ExecutionRequest:
-    """Create an ExecutionRequest with a file:// data resource and a bind mount volume.
+) -> IvoaExecutionRequest:
+    """Create an IvoaExecutionRequest with a file:// data resource and a bind mount volume.
 
     This produces a request equivalent to the curl test in the notes file:
     an executable + a file:// data resource + a compute resource with a
@@ -212,10 +222,10 @@ def _make_bind_mount_request(
     if file_url is None:
         file_url = f"file://{BIND_MOUNT_HOST_PATH}"
 
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
@@ -223,12 +233,12 @@ def _make_bind_mount_request(
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=file_url,
             ),
         ],
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
             volumes=[
                 SimpleVolumeMount(
                     resource=f"{name}-data",
@@ -391,22 +401,22 @@ class TestBindMountLifecycle:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         result = client.wait_for_phase(
             offer_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.PREPARING,
-                SimpleExecutionSessionPhase.AVAILABLE,
-                SimpleExecutionSessionPhase.RUNNING,
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.PREPARING,
+                IvoaSimpleExecutionSessionPhase.AVAILABLE,
+                IvoaSimpleExecutionSessionPhase.RUNNING,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
             ],
             timeout=PHASE_TIMEOUT,
             interval=5.0,
         )
-        assert result.phase != SimpleExecutionSessionPhase.ACCEPTED, (
+        assert result.phase != IvoaSimpleExecutionSessionPhase.ACCEPTED, (
             f"Session should have progressed beyond ACCEPTED, "
             f"but is still at {result.phase}. This indicates the "
             f"processing loop failed to find a component."
@@ -431,22 +441,22 @@ class TestBindMountLifecycle:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         result = client.wait_for_phase(
             offer_uuid,
             target_phases=[
-                SimpleExecutionSessionPhase.RUNNING,
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.RUNNING,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
             ],
             timeout=PHASE_TIMEOUT,
             interval=5.0,
         )
         assert result.phase in (
-            SimpleExecutionSessionPhase.RUNNING,
-            SimpleExecutionSessionPhase.COMPLETED,
+            IvoaSimpleExecutionSessionPhase.RUNNING,
+            IvoaSimpleExecutionSessionPhase.COMPLETED,
         ), (
             f"Session should reach RUNNING or COMPLETED, "
             f"got {result.phase}"
@@ -471,33 +481,33 @@ class TestBindMountLifecycle:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         phase_sequence = [
             (
                 "ACCEPTED -> PREPARING",
                 [
-                    SimpleExecutionSessionPhase.PREPARING,
-                    SimpleExecutionSessionPhase.AVAILABLE,
-                    SimpleExecutionSessionPhase.RUNNING,
-                    SimpleExecutionSessionPhase.COMPLETED,
-                    SimpleExecutionSessionPhase.FAILED,
+                    IvoaSimpleExecutionSessionPhase.PREPARING,
+                    IvoaSimpleExecutionSessionPhase.AVAILABLE,
+                    IvoaSimpleExecutionSessionPhase.RUNNING,
+                    IvoaSimpleExecutionSessionPhase.COMPLETED,
+                    IvoaSimpleExecutionSessionPhase.FAILED,
                 ],
             ),
             (
                 "PREPARING -> RUNNING",
                 [
-                    SimpleExecutionSessionPhase.RUNNING,
-                    SimpleExecutionSessionPhase.COMPLETED,
-                    SimpleExecutionSessionPhase.FAILED,
+                    IvoaSimpleExecutionSessionPhase.RUNNING,
+                    IvoaSimpleExecutionSessionPhase.COMPLETED,
+                    IvoaSimpleExecutionSessionPhase.FAILED,
                 ],
             ),
             (
                 "RUNNING -> COMPLETED",
                 [
-                    SimpleExecutionSessionPhase.COMPLETED,
-                    SimpleExecutionSessionPhase.FAILED,
+                    IvoaSimpleExecutionSessionPhase.COMPLETED,
+                    IvoaSimpleExecutionSessionPhase.FAILED,
                 ],
             ),
         ]
@@ -509,14 +519,14 @@ class TestBindMountLifecycle:
                 timeout=PHASE_TIMEOUT,
                 interval=5.0,
             )
-            if result.phase == SimpleExecutionSessionPhase.FAILED:
+            if result.phase == IvoaSimpleExecutionSessionPhase.FAILED:
                 pytest.fail(
                     f"Session FAILED during {label} transition"
                 )
-            if result.phase == SimpleExecutionSessionPhase.COMPLETED:
+            if result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED:
                 break
 
-        assert result.phase == SimpleExecutionSessionPhase.COMPLETED, (
+        assert result.phase == IvoaSimpleExecutionSessionPhase.COMPLETED, (
             f"Session should reach COMPLETED, got {result.phase}"
         )
 
@@ -563,7 +573,7 @@ class TestBindMountContainerInspection:
 
         client.set_session_phase(
             offer_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
 
         container = None

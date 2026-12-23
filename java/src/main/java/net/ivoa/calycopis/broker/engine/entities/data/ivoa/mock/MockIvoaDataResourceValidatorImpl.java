@@ -37,6 +37,16 @@
  *       "value": 40,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 2,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -52,7 +62,7 @@ import net.ivoa.calycopis.broker.engine.entities.data.ivoa.IvoaDataResourceEntit
 import net.ivoa.calycopis.broker.engine.entities.data.ivoa.IvoaDataResourceValidatorImpl;
 import net.ivoa.calycopis.broker.engine.entities.data.mock.MockDataStorageLinker;
 import net.ivoa.calycopis.broker.engine.entities.offerset.OfferSetRequestParserContext;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataResource;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataResource;
 
 /**
  * 
@@ -112,7 +122,7 @@ implements MockIvoaDataResourceValidator
      * Returns DEFAULT_PREPARE_ESTIMATE if the request does not specify a value.
      * 
      */
-    protected Long getPrepareDuration(final IvoaIvoaDataResource validated)
+    protected Long getPrepareDuration(final IvoaDataResource validated)
         {
         Long duration = getPrepareDuration(
             validated.getSchedule()
@@ -136,7 +146,7 @@ implements MockIvoaDataResourceValidator
      * Get the release duration for a resource.
      * 
      */
-    protected Long getReleaseDuration(final IvoaIvoaDataResource validated)
+    protected Long getReleaseDuration(final IvoaDataResource validated)
         {
         return DEFAULT_RELEASE_ESTIMATE ;
         }

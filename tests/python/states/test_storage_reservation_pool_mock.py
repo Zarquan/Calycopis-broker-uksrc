@@ -28,6 +28,16 @@
 #       "value": 5,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 12,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -44,13 +54,13 @@ cross-reference still match the existing mock storage registration tests.
 """
 
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleComputeCores,
-    SimpleComputeMemory,
-    SimpleStorageSize,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
+    IvoaSimpleStorageSize,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -67,8 +77,8 @@ CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45
 def _make_executable(name):
     """Create a DockerContainer executable (not run unless accepted)."""
     return DockerContainer(
-        meta=ComponentMetadata(name=f"{name}-exec"),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=f"{name}-exec"),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -78,25 +88,25 @@ def _make_executable(name):
 
 def _make_request(name):
     """A compute request with an explicit storage and a data reference."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=_make_executable(name),
         storage=[
             SimpleStorageResource(
-                meta=ComponentMetadata(name=f"{name}-storage"),
-                size=SimpleStorageSize(min=4, max=8),
+                meta=IvoaComponentMetadata(name=f"{name}-storage"),
+                size=IvoaSimpleStorageSize(min=4, max=8),
             ),
         ],
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 storage=f"{name}-storage",
                 location="https://example.org/data/states-mock-storage-pool.fits",
             ),
         ],
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=1, max=1),
-            memory=SimpleComputeMemory(min=1, max=1),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=1, max=1),
+            memory=IvoaSimpleComputeMemory(min=1, max=1),
         ),
     )
 
@@ -107,8 +117,8 @@ def test_explicit_storage_records_default_volume_pool_and_class(client, database
         _make_request("states-storage-pool-mock"),
         follow_redirect=True,
     )
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "

@@ -48,6 +48,16 @@ AIMetrics: [
       "value": 100,
       "units": "%"
       }
+    },
+    {
+    "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-v4.1-flash-1017",
+    "contribution": {
+      "value": 4,
+      "units": "%"
+      }
     }
   ]
 -->
@@ -195,7 +205,7 @@ print(format_request_yaml(request))
 
 #### Option C: Build manually in Python (low-level fallback)
 
-For advanced cases not covered by the CLI or templates, build an `ExecutionRequest` using the typed model classes directly. Image digests are auto-resolved by the CLI; if writing Python directly, call `broker_tools.digest.resolve_digest("alpine:3.23")` or read `run/image-digests.json`.
+For advanced cases not covered by the CLI or templates, build an `IvoaExecutionRequest` using the typed model classes directly. Image digests are auto-resolved by the CLI; if writing Python directly, call `broker_tools.digest.resolve_digest("alpine:3.23")` or read `run/image-digests.json`.
 
 ```python
 import base64
@@ -208,13 +218,13 @@ from calycopis_openapi_client.wrappers import (
     SimpleComputeResource,
 )
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleExecutionSessionPhase,
-    SimpleMinMaxFloatCost,
-    SimpleMinMaxFloatMetric,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleExecutionSessionPhase,
+    IvoaSimpleMinMaxFloatCost,
+    IvoaSimpleMinMaxFloatMetric,
 )
 
 
@@ -229,8 +239,8 @@ def make_client(broker_url):
 
 
 executable = DockerContainer(
-    meta=ComponentMetadata(name="pi-calculator"),
-    image=DockerImageSpec(
+    meta=IvoaComponentMetadata(name="pi-calculator"),
+    image=IvoaDockerImageSpec(
         locations=["alpine:3.23"],
         digest="sha256:85fe1e81d6758c208f3e1eed4338a1997e19d4be002d4dd32d3100c9a8c010a0",
         digest="sha256:310c62b5e7ca5b08167e4384c68db0fd2905dd9c7493756d356e893909057601",
@@ -238,10 +248,10 @@ executable = DockerContainer(
     command=["sh", "-c", "echo 'scale=1000; 4*a(1)' | bc -l"],
 )
 
-request = ExecutionRequest(
+request = IvoaExecutionRequest(
     executable=executable,
     compute=SimpleComputeResource(
-        meta=ComponentMetadata(name="compute-001"),
+        meta=IvoaComponentMetadata(name="compute-001"),
         cores={"min": 1, "max": 2},
     ),
 )
@@ -259,7 +269,7 @@ results = {}
 for name, url in get_brokers().items():
     client = make_client(url)
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse)
+    assert isinstance(response, IvoaOfferSetResponse)
     assert response.result == "YES"
     results[name] = response
 ```
@@ -320,7 +330,7 @@ brokers = get_brokers()
 offer = results["alpha"].offers[0]
 session_uuid = offer.meta.uuid
 client = make_client(brokers["alpha"])
-client.set_session_phase(session_uuid, SimpleExecutionSessionPhase.ACCEPTED)
+client.set_session_phase(session_uuid, IvoaSimpleExecutionSessionPhase.ACCEPTED)
 ```
 
 ### 5. Monitor execution

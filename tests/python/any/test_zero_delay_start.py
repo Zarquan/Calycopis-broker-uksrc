@@ -38,6 +38,16 @@
 #       "value": 5,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 5,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -75,12 +85,12 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
+    IvoaExecutionRequest,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -108,27 +118,27 @@ ROUND_TRIP_SECONDS = 5.0
 # Helper functions
 # ---------------------------------------------------------------------------
 
-def _make_request(name: str, duration=None, start=None) -> ExecutionRequest:
-    """Create an ExecutionRequest with an optional schedule."""
+def _make_request(name: str, duration=None, start=None) -> IvoaExecutionRequest:
+    """Create an IvoaExecutionRequest with an optional schedule."""
     schedule = None
     if duration is not None or start is not None:
-        schedule = RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule = IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration=duration,
                 start=start,
             ),
         )
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["5", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
         ),
         schedule=schedule,
     )
@@ -203,8 +213,8 @@ def _available_window(offer):
     return (avail_start, avail_duration)
 
 
-def _submit(client, request: ExecutionRequest):
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest):
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
     if response.result != "YES" or not response.offers:
         pytest.skip(

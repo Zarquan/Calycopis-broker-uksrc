@@ -28,6 +28,16 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -59,16 +69,16 @@ import pytest
 
 from calycopis_conftest import admin_credentials
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    RequestedScheduleBlock,
-    RequestedScheduleItem,
-    SimpleComputeCores,
-    SimpleComputeMemory,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaRequestedScheduleBlock,
+    IvoaRequestedScheduleItem,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
 )
-from calycopis_openapi_client.models.simple_execution_session_phase import (
-    SimpleExecutionSessionPhase,
+from calycopis_openapi_client.models.ivoa_simple_execution_session_phase import (
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -182,24 +192,24 @@ def _create_allocation(pool_uuid: str, body):
     )
 
 
-def _request_with_compute(name: str, cores: int, memory: int) -> ExecutionRequest:
+def _request_with_compute(name: str, cores: int, memory: int) -> IvoaExecutionRequest:
     """A request that asks for a fixed number of cores and GiB."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=["5", "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=cores, max=cores),
-            memory=SimpleComputeMemory(min=memory, max=memory),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=cores, max=cores),
+            memory=IvoaSimpleComputeMemory(min=memory, max=memory),
         ),
-        schedule=RequestedScheduleBlock(
-            requested=RequestedScheduleItem(
+        schedule=IvoaRequestedScheduleBlock(
+            requested=IvoaRequestedScheduleItem(
                 duration="PT300S",
                 start=None,
             ),
@@ -212,7 +222,7 @@ def _reject_offers(client, response):
     for offer in response.offers:
         client.set_session_phase(
             offer.meta.uuid,
-            SimpleExecutionSessionPhase.REJECTED,
+            IvoaSimpleExecutionSessionPhase.REJECTED,
         )
 
 

@@ -28,6 +28,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -48,7 +58,7 @@ import uuid
 
 import pytest
 
-from calycopis_openapi_client.models import SimpleExecutionSessionPhase
+from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
 
 from calycopis_conftest import (
     wait_for_available,
@@ -89,16 +99,16 @@ class _FakeClient:
         self.terminal_calls.append(
             (set(target_phases), timeout, interval)
         )
-        return _Session(SimpleExecutionSessionPhase.COMPLETED)
+        return _Session(IvoaSimpleExecutionSessionPhase.COMPLETED)
 
 
 @pytest.mark.parametrize(
     "phase",
     [
-        SimpleExecutionSessionPhase.AVAILABLE,
-        SimpleExecutionSessionPhase.RUNNING,
-        SimpleExecutionSessionPhase.RELEASING,
-        SimpleExecutionSessionPhase.COMPLETED,
+        IvoaSimpleExecutionSessionPhase.AVAILABLE,
+        IvoaSimpleExecutionSessionPhase.RUNNING,
+        IvoaSimpleExecutionSessionPhase.RELEASING,
+        IvoaSimpleExecutionSessionPhase.COMPLETED,
     ],
 )
 def test_wait_for_available_accepts_available_or_later(phase):
@@ -120,9 +130,9 @@ def test_wait_for_available_polls_until_available():
     """A session still preparing is polled until AVAILABLE is seen."""
     client = _FakeClient(
         [
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.PREPARING,
-            SimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.PREPARING,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
         ]
     )
 
@@ -133,7 +143,7 @@ def test_wait_for_available_polls_until_available():
         interval=0.01,
     )
 
-    assert session.phase == SimpleExecutionSessionPhase.AVAILABLE
+    assert session.phase == IvoaSimpleExecutionSessionPhase.AVAILABLE
     assert client._polls == 3
 
 
@@ -141,8 +151,8 @@ def test_wait_for_available_returns_terminal_phase():
     """A terminal phase before AVAILABLE is returned to the caller."""
     client = _FakeClient(
         [
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.EXPIRED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.EXPIRED,
         ]
     )
 
@@ -153,13 +163,13 @@ def test_wait_for_available_returns_terminal_phase():
         interval=0.01,
     )
 
-    assert session.phase == SimpleExecutionSessionPhase.EXPIRED
+    assert session.phase == IvoaSimpleExecutionSessionPhase.EXPIRED
     assert client._polls == 2
 
 
 def test_wait_for_available_times_out_before_available():
     """A session that never leaves ACCEPTED raises a clear timeout."""
-    client = _FakeClient([SimpleExecutionSessionPhase.ACCEPTED])
+    client = _FakeClient([IvoaSimpleExecutionSessionPhase.ACCEPTED])
 
     with pytest.raises(TimeoutError, match=r"last phase \[ACCEPTED\]"):
         wait_for_available(
@@ -174,8 +184,8 @@ def test_wait_for_terminal_after_available_uses_completion_timeout():
     """The completion wait starts after AVAILABLE, with its own timeout."""
     client = _FakeClient(
         [
-            SimpleExecutionSessionPhase.ACCEPTED,
-            SimpleExecutionSessionPhase.AVAILABLE,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.AVAILABLE,
         ]
     )
 
@@ -187,18 +197,18 @@ def test_wait_for_terminal_after_available_uses_completion_timeout():
         available_timeout=1.0,
     )
 
-    assert session.phase == SimpleExecutionSessionPhase.COMPLETED
+    assert session.phase == IvoaSimpleExecutionSessionPhase.COMPLETED
     assert len(client.terminal_calls) == 1
     targets, timeout, interval = client.terminal_calls[0]
     assert timeout == 42.0
     assert interval == 0.01
-    assert SimpleExecutionSessionPhase.COMPLETED in targets
-    assert SimpleExecutionSessionPhase.EXPIRED in targets
+    assert IvoaSimpleExecutionSessionPhase.COMPLETED in targets
+    assert IvoaSimpleExecutionSessionPhase.EXPIRED in targets
 
 
 def test_wait_for_terminal_after_available_returns_terminal():
     """A session already terminal is returned without a completion wait."""
-    client = _FakeClient([SimpleExecutionSessionPhase.FAILED])
+    client = _FakeClient([IvoaSimpleExecutionSessionPhase.FAILED])
 
     session = wait_for_terminal_after_available(
         client,
@@ -207,5 +217,5 @@ def test_wait_for_terminal_after_available_returns_terminal():
         interval=0.01,
     )
 
-    assert session.phase == SimpleExecutionSessionPhase.FAILED
+    assert session.phase == IvoaSimpleExecutionSessionPhase.FAILED
     assert client.terminal_calls == []

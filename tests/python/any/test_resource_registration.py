@@ -39,6 +39,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -69,11 +79,11 @@ Usage:
 """
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleDataResource,
@@ -84,8 +94,8 @@ from calycopis_openapi_client.wrappers import (
 def _make_executable(name: str = "test-container") -> DockerContainer:
     """Helper: create a minimal DockerContainer executable."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
             digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
         ),
@@ -93,14 +103,14 @@ def _make_executable(name: str = "test-container") -> DockerContainer:
 
 
 # ---------------------------------------------------------------------------
-# Helper to submit and return the OfferSetResponse
+# Helper to submit and return the IvoaOfferSetResponse
 # ---------------------------------------------------------------------------
 
-def _submit(client, request: ExecutionRequest) -> OfferSetResponse:
-    """Submit a request and return the OfferSetResponse."""
+def _submit(client, request: IvoaExecutionRequest) -> IvoaOfferSetResponse:
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
@@ -118,7 +128,7 @@ class TestBaseline:
         A request with just an executable should succeed.
         The server creates a default compute resource automatically.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("baseline-exec-only"),
         )
         response = _submit(client, request)
@@ -139,11 +149,11 @@ class TestDataWithDefaultStorage:
         A data resource with no storage reference should get default storage
         auto-created by the server.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("data-default-storage"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="my-data"),
+                    meta=IvoaComponentMetadata(name="my-data"),
                     location="https://example.org/data/test-file.fits",
                 ),
             ],
@@ -179,15 +189,15 @@ class TestDataWithDefaultStorage:
         Multiple data resources with no storage reference should each get
         their own default storage.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("multi-data-default-storage"),
             data=[
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-alpha"),
+                    meta=IvoaComponentMetadata(name="data-alpha"),
                     location="https://example.org/data/alpha.fits",
                 ),
                 SimpleDataResource(
-                    meta=ComponentMetadata(name="data-beta"),
+                    meta=IvoaComponentMetadata(name="data-beta"),
                     location="https://example.org/data/beta.fits",
                 ),
             ],

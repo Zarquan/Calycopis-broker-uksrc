@@ -48,6 +48,16 @@
  *       "value": 3,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-v4.1-flash-1017",
+ *     "contribution": {
+ *       "value": 7,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -67,10 +77,9 @@ import net.ivoa.calycopis.broker.engine.entities.storage.AbstractStorageReservat
 import net.ivoa.calycopis.broker.engine.functional.validator.Validator;
 import net.ivoa.calycopis.broker.engine.functional.validator.ValidatorTools;
 import net.ivoa.calycopis.openapi.spring.model.IvoaAbstractDataResource;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataLinkItem;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataResource;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaDataResourceBlock;
-import net.ivoa.calycopis.openapi.spring.model.IvoaIvoaObsCoreItem;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataLinkItem;
+import net.ivoa.calycopis.openapi.spring.model.IvoaDataResourceBlock;
+import net.ivoa.calycopis.openapi.spring.model.IvoaObsCoreItem;
 
 /**
  * A Validator implementation to handle IvoaDataResources.
@@ -111,13 +120,15 @@ implements IvoaDataResourceValidator
         log.debug("Resource [{}][{}]", requested.getMeta(), requested.getClass().getName());
         //
         // Use exact class matching rather than instanceof to prevent this
-        // validator from intercepting subclass types (e.g. IvoaSkaoDataResource
-        // extends IvoaIvoaDataResource). Each subclass has its own validator
+        // validator from intercepting subclass types (e.g. SkaoDataResource
+        // extends the generated IvoaDataResource). Each subclass has its own validator
         // that should handle its specific type.
-        if (requested.getClass() == IvoaIvoaDataResource.class)
+        if (requested.getClass()
+            == net.ivoa.calycopis.openapi.spring.model.IvoaDataResource.class)
             {
             return validate(
-                (IvoaIvoaDataResource) requested,
+                (net.ivoa.calycopis.openapi.spring.model.IvoaDataResource)
+                    requested,
                 context
                 );
             }
@@ -127,15 +138,16 @@ implements IvoaDataResourceValidator
         }
 
     public AbstractDataResourceValidator.Result validate(
-        final IvoaIvoaDataResource requested,
+        final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource requested,
         final OfferSetRequestParserContext context
         ){
-        log.debug("validate(IvoaIvoaDataResource)");
+        log.debug("validate(IvoaDataResource)");
         log.debug("Resource [{}][{}]", requested.getMeta(), requested.getClass().getName());
 
         boolean success = true ;
 
-        IvoaIvoaDataResource validated = new IvoaIvoaDataResource()
+        net.ivoa.calycopis.openapi.spring.model.IvoaDataResource validated
+            = new net.ivoa.calycopis.openapi.spring.model.IvoaDataResource()
             .kind(IvoaDataResource.KIND_DISCRIMINATOR)
             .meta(
                 ValidatorTools.makeMeta(
@@ -157,7 +169,7 @@ implements IvoaDataResourceValidator
         success &= ResultEnum.ACCEPTED.equals(storage.getEnum());
         
         //
-        // Validate the IvoaIvoaDataResourceBlock.
+        // Validate the IvoaDataResourceBlock.
         success &= validate(
             requested.getIvoa(),
             validated,
@@ -223,14 +235,14 @@ implements IvoaDataResourceValidator
         }
 
     public boolean validate(
-        final IvoaIvoaDataResourceBlock requested,
-        final IvoaIvoaDataResource validated,
+        final IvoaDataResourceBlock requested,
+        final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource validated,
         final OfferSetRequestParserContext context
         ){
         boolean success = true ;
         if (requested != null)
             {
-            IvoaIvoaDataResourceBlock block = new IvoaIvoaDataResourceBlock();
+            IvoaDataResourceBlock block = new IvoaDataResourceBlock();
             validated.setIvoa(block);
             URI ivoid = requested.getIvoid();
             if (null != ivoid)
@@ -253,14 +265,14 @@ implements IvoaDataResourceValidator
                 success = false ;
                 }
             
-            IvoaIvoaObsCoreItem obscore = requested.getObscore();
+            IvoaObsCoreItem obscore = requested.getObscore();
             if (null != obscore)
                 {
                 // TODO process the ObsCore data.
                 block.setObscore(obscore);
                 }
 
-            IvoaIvoaDataLinkItem datalink = requested.getDatalink();
+            IvoaDataLinkItem datalink = requested.getDatalink();
             if (null != datalink)
                 {
                 // TODO process the DataLink data.
@@ -287,12 +299,12 @@ implements IvoaDataResourceValidator
      * Get the prepare duration for a resource.
      * 
      */
-    protected abstract Long getPrepareDuration(final IvoaIvoaDataResource validated);
+    protected abstract Long getPrepareDuration(final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource validated);
 
     /**
      * Get the release duration for a resource.
      * 
      */
-    protected abstract Long getReleaseDuration(final IvoaIvoaDataResource validated);
+    protected abstract Long getReleaseDuration(final net.ivoa.calycopis.openapi.spring.model.IvoaDataResource validated);
     
     }

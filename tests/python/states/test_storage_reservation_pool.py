@@ -28,6 +28,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -52,13 +62,13 @@ from calycopis_conftest import (
     admin_credentials,
 )
 from calycopis_openapi_client.models import (
-    ComponentMetadata,
-    DockerImageSpec,
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleComputeCores,
-    SimpleComputeMemory,
-    SimpleExecutionSessionPhase,
+    IvoaComponentMetadata,
+    IvoaDockerImageSpec,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleComputeCores,
+    IvoaSimpleComputeMemory,
+    IvoaSimpleExecutionSessionPhase,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
@@ -74,8 +84,8 @@ CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45
 def _make_executable(name):
     """Create a DockerContainer executable (not run unless accepted)."""
     return DockerContainer(
-        meta=ComponentMetadata(name=f"{name}-exec"),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=f"{name}-exec"),
+        image=IvoaDockerImageSpec(
             locations=[CANTLIEI_IMAGE],
             digest=CANTLIEI_DIGEST,
         ),
@@ -85,16 +95,16 @@ def _make_executable(name):
 
 def _make_request(name, location):
     """A compute request with one data resource that auto-creates storage."""
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=_make_executable(name),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
-            cores=SimpleComputeCores(min=1, max=1),
-            memory=SimpleComputeMemory(min=1, max=1),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
+            cores=IvoaSimpleComputeCores(min=1, max=1),
+            memory=IvoaSimpleComputeMemory(min=1, max=1),
         ),
         data=[
             SimpleDataResource(
-                meta=ComponentMetadata(name=f"{name}-data"),
+                meta=IvoaComponentMetadata(name=f"{name}-data"),
                 location=location,
             ),
         ],
@@ -107,8 +117,8 @@ def _submit_offer(client, name, location):
         _make_request(name, location),
         follow_redirect=True,
     )
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     assert response.result == "YES", (
         f"Expected YES, got {response.result}. "
@@ -220,9 +230,9 @@ def test_storage_pool_live_view_is_scoped(client, database):
 
     rejected = client.set_session_phase(
         session_uuid,
-        SimpleExecutionSessionPhase.REJECTED,
+        IvoaSimpleExecutionSessionPhase.REJECTED,
     )
-    assert rejected.phase == SimpleExecutionSessionPhase.REJECTED, (
+    assert rejected.phase == IvoaSimpleExecutionSessionPhase.REJECTED, (
         f"Expected REJECTED, got {rejected.phase}"
     )
     assert session_uuid not in database.live_storage_reservation_sessions(volume_pool), (

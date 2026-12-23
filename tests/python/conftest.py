@@ -168,7 +168,18 @@
 #       "value": 2,
 #       "units": "%"
 #       }
-#     }]
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 1,
+#       "units": "%"
+#       }
+#     }
+#   ]
 #
 
 """
@@ -216,7 +227,7 @@ import yaml
 
 from calycopis_openapi_client import ApiClient, Configuration
 from calycopis_openapi_client.exceptions import NotFoundException
-from calycopis_openapi_client.models import SimpleExecutionSessionPhase
+from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
 from calycopis_openapi_client.wrappers.execution_client import ExecutionBrokerClient
 
 
@@ -412,20 +423,20 @@ CLEANUP_TIMEOUT = float(os.environ.get("CALYCOPIS_CLEANUP_TIMEOUT", "120"))
 # Polling for AVAILABLE alone can miss it when a session moves on to RUNNING
 # or COMPLETED between two polls.
 AVAILABLE_OR_LATER_SESSION_PHASES = (
-    SimpleExecutionSessionPhase.AVAILABLE,
-    SimpleExecutionSessionPhase.RUNNING,
-    SimpleExecutionSessionPhase.RELEASING,
-    SimpleExecutionSessionPhase.COMPLETED,
+    IvoaSimpleExecutionSessionPhase.AVAILABLE,
+    IvoaSimpleExecutionSessionPhase.RUNNING,
+    IvoaSimpleExecutionSessionPhase.RELEASING,
+    IvoaSimpleExecutionSessionPhase.COMPLETED,
 )
 
 # The phases from which a session will not move again. These are the same
 # values as TERMINAL_SESSION_PHASES, but as the enum the client returns.
 TERMINAL_EXECUTION_PHASES = (
-    SimpleExecutionSessionPhase.COMPLETED,
-    SimpleExecutionSessionPhase.FAILED,
-    SimpleExecutionSessionPhase.CANCELLED,
-    SimpleExecutionSessionPhase.REJECTED,
-    SimpleExecutionSessionPhase.EXPIRED,
+    IvoaSimpleExecutionSessionPhase.COMPLETED,
+    IvoaSimpleExecutionSessionPhase.FAILED,
+    IvoaSimpleExecutionSessionPhase.CANCELLED,
+    IvoaSimpleExecutionSessionPhase.REJECTED,
+    IvoaSimpleExecutionSessionPhase.EXPIRED,
 )
 
 
@@ -943,9 +954,9 @@ class SessionRecorder:
         if phase_value in TERMINAL_SESSION_PHASES:
             return
         if phase_value == "OFFERED":
-            target = SimpleExecutionSessionPhase.REJECTED
+            target = IvoaSimpleExecutionSessionPhase.REJECTED
         else:
-            target = SimpleExecutionSessionPhase.CANCELLED
+            target = IvoaSimpleExecutionSessionPhase.CANCELLED
         self._client.set_session_phase(session_uuid, target)
         #
         # Wait for the broker to confirm. The client wrapper's
@@ -955,11 +966,11 @@ class SessionRecorder:
         self._client.wait_for_phase(
             session_uuid,
             {
-                SimpleExecutionSessionPhase.COMPLETED,
-                SimpleExecutionSessionPhase.FAILED,
-                SimpleExecutionSessionPhase.CANCELLED,
-                SimpleExecutionSessionPhase.REJECTED,
-                SimpleExecutionSessionPhase.EXPIRED,
+                IvoaSimpleExecutionSessionPhase.COMPLETED,
+                IvoaSimpleExecutionSessionPhase.FAILED,
+                IvoaSimpleExecutionSessionPhase.CANCELLED,
+                IvoaSimpleExecutionSessionPhase.REJECTED,
+                IvoaSimpleExecutionSessionPhase.EXPIRED,
                 },
             timeout=CLEANUP_TIMEOUT,
             interval=2.0,

@@ -28,6 +28,16 @@
 #       "value": 30,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -66,11 +76,11 @@ import docker
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    SimpleExecutionSessionPhase,
+    IvoaExecutionRequest,
+    IvoaSimpleExecutionSessionPhase,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
@@ -124,24 +134,24 @@ def docker_client() -> docker.DockerClient:
 # Helper functions
 # ---------------------------------------------------------------------------
 
-def _make_request(name: str, pause_seconds: int = 30) -> ExecutionRequest:
-    """Create an ExecutionRequest for the Heliophorus-cantliei container.
+def _make_request(name: str, pause_seconds: int = 30) -> IvoaExecutionRequest:
+    """Create an IvoaExecutionRequest for the Heliophorus-cantliei container.
 
     The pause is long enough that the container is still running when the
     labels are inspected. An explicit compute resource is included so that
     the expected resource UUID is known.
     """
-    return ExecutionRequest(
+    return IvoaExecutionRequest(
         executable=DockerContainer(
-            meta=ComponentMetadata(name=f"{name}-exec"),
-            image=DockerImageSpec(
+            meta=IvoaComponentMetadata(name=f"{name}-exec"),
+            image=IvoaDockerImageSpec(
                 locations=[CANTLIEI_IMAGE],
                 digest=CANTLIEI_DIGEST,
             ),
             command=[str(pause_seconds), "0"],
         ),
         compute=SimpleComputeResource(
-            meta=ComponentMetadata(name=f"{name}-compute"),
+            meta=IvoaComponentMetadata(name=f"{name}-compute"),
         ),
     )
 
@@ -221,7 +231,7 @@ def _cancel_session(client, session_uuid: str):
     """Cancel a session so the processing loop releases its container."""
     client.set_session_phase(
         session_uuid,
-        SimpleExecutionSessionPhase.CANCELLED,
+        IvoaSimpleExecutionSessionPhase.CANCELLED,
     )
 
 
@@ -274,7 +284,7 @@ class TestContainerLabels:
 
         client.set_session_phase(
             session_uuid,
-            SimpleExecutionSessionPhase.ACCEPTED,
+            IvoaSimpleExecutionSessionPhase.ACCEPTED,
         )
         try:
             _assert_execution_labels(

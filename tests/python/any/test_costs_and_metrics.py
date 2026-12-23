@@ -38,6 +38,16 @@
 #       "value": 1,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -63,13 +73,13 @@ Usage:
 import pytest
 
 from calycopis_openapi_client.models import (
-    ExecutionRequest,
-    OfferSetResponse,
-    SimpleMinMaxFloatCost,
-    SimpleMinMaxFloatMetric,
+    IvoaExecutionRequest,
+    IvoaOfferSetResponse,
+    IvoaSimpleMinMaxFloatCost,
+    IvoaSimpleMinMaxFloatMetric,
 )
-from calycopis_openapi_client.models.docker_image_spec import DockerImageSpec
-from calycopis_openapi_client.models.component_metadata import ComponentMetadata
+from calycopis_openapi_client.models.ivoa_docker_image_spec import IvoaDockerImageSpec
+from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
 from calycopis_openapi_client.wrappers import DockerContainer
 
 
@@ -86,8 +96,8 @@ METRIC_KIND_URI = (
 def _make_executable(name="test-container"):
     """Helper: create a minimal DockerContainer executable."""
     return DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(
             locations=["ghcr.io/ivoa/oligia-webtop:ubuntu-2022.01.13"],
             digest="sha256:abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890",
         ),
@@ -95,10 +105,10 @@ def _make_executable(name="test-container"):
 
 
 def _submit(client, request):
-    """Submit a request and return the OfferSetResponse."""
+    """Submit a request and return the IvoaOfferSetResponse."""
     response = client.submit_execution(request, follow_redirect=True)
-    assert isinstance(response, OfferSetResponse), (
-        f"Expected OfferSetResponse, got {type(response)}"
+    assert isinstance(response, IvoaOfferSetResponse), (
+        f"Expected IvoaOfferSetResponse, got {type(response)}"
     )
     return response
 
@@ -122,7 +132,7 @@ class TestCostsOnOffers:
         Submit a basic request and verify that the returned session
         offers include a non-empty costs list.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("cost-test-session"),
         )
         response = _submit(client, request)
@@ -135,9 +145,9 @@ class TestCostsOnOffers:
     def test_session_cost_structure(self, client):
         """
         Verify that each cost item on the session has the expected
-        SimpleMinMaxFloatCost structure with kind, type, min, and max.
+        IvoaSimpleMinMaxFloatCost structure with kind, type, min, and max.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("cost-structure-test"),
         )
         response = _submit(client, request)
@@ -157,7 +167,7 @@ class TestCostsOnOffers:
         """
         Verify that the session includes a monetary cost item.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("monetary-cost-test"),
         )
         response = _submit(client, request)
@@ -183,7 +193,7 @@ class TestMetricsOnOffers:
         Submit a basic request and verify that the returned session
         offers include a non-empty metrics list.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("metric-test-session"),
         )
         response = _submit(client, request)
@@ -198,7 +208,7 @@ class TestMetricsOnOffers:
         Verify that each metric item on the session has the expected
         structure with kind, type, min, and max.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("metric-structure-test"),
         )
         response = _submit(client, request)
@@ -218,7 +228,7 @@ class TestMetricsOnOffers:
         """
         Verify that the session includes a compute performance metric.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("perf-metric-test"),
         )
         response = _submit(client, request)
@@ -243,7 +253,7 @@ class TestComputeResourceCostsAndMetrics:
         """
         Verify that the compute resource within an offer has costs.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("compute-cost-test"),
         )
         response = _submit(client, request)
@@ -262,7 +272,7 @@ class TestComputeResourceCostsAndMetrics:
         """
         Verify that the compute resource within an offer has metrics.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("compute-metric-test"),
         )
         response = _submit(client, request)
@@ -285,7 +295,7 @@ class TestCostMinMaxValues:
         """
         For costs that have both min and max, verify min <= max.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("cost-range-test"),
         )
         response = _submit(client, request)
@@ -305,7 +315,7 @@ class TestCostMinMaxValues:
         """
         For metrics that have both min and max, verify min <= max.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("metric-range-test"),
         )
         response = _submit(client, request)
@@ -330,10 +340,10 @@ class TestRequestWithCostConstraints:
         Submit a request that includes a cost constraint.
         The broker should accept the request without error.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("cost-constraint-test"),
             costs=[
-                SimpleMinMaxFloatCost(
+                IvoaSimpleMinMaxFloatCost(
                     kind=COST_KIND_URI,
                     type="urn:ivoa:calycopis:cost:monetary",
                     description="Maximum acceptable monetary cost",
@@ -349,10 +359,10 @@ class TestRequestWithCostConstraints:
         Submit a request that includes a metric requirement.
         The broker should accept the request without error.
         """
-        request = ExecutionRequest(
+        request = IvoaExecutionRequest(
             executable=_make_executable("metric-requirement-test"),
             metrics=[
-                SimpleMinMaxFloatMetric(
+                IvoaSimpleMinMaxFloatMetric(
                     kind=METRIC_KIND_URI,
                     type="urn:ivoa:calycopis:metric:compute-performance",
                     description="Minimum required compute performance",

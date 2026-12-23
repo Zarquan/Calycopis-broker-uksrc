@@ -58,12 +58,22 @@
 #       "value": 100,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-23T09:52:17/2026-12-23T10:28:27",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-v4.1-flash-1017",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
-"""Build ExecutionRequest objects from simple parameters."""
+"""Build IvoaExecutionRequest objects from simple parameters."""
 
-from calycopis_openapi_client.models import ComponentMetadata, DockerImageSpec, ExecutionRequest
+from calycopis_openapi_client.models import IvoaComponentMetadata, IvoaDockerImageSpec, IvoaExecutionRequest
 from calycopis_openapi_client.wrappers import DockerContainer, SimpleComputeResource
 
 from broker_tools.digest import DEMO_IMAGE, DEMO_IMAGE_DIGEST, resolve_digest
@@ -86,8 +96,8 @@ def build_docker_request(
     cores: dict[str, int] | None = None,
     digest: str | None = None,
     resolve: bool = True,
-) -> ExecutionRequest:
-    """Build a Docker-based ExecutionRequest.
+) -> IvoaExecutionRequest:
+    """Build a Docker-based IvoaExecutionRequest.
 
     If *digest* is None and *resolve* is True, the digest is resolved via
     :func:`broker_tools.digest.resolve_digest` (known digests first, then the
@@ -105,16 +115,16 @@ def build_docker_request(
         )
 
     executable = DockerContainer(
-        meta=ComponentMetadata(name=name),
-        image=DockerImageSpec(locations=[image], digest=image_digest),
+        meta=IvoaComponentMetadata(name=name),
+        image=IvoaDockerImageSpec(locations=[image], digest=image_digest),
         command=command,
     )
 
     compute = None
     if cores:
         compute = SimpleComputeResource(
-            meta=ComponentMetadata(name="compute-001"),
+            meta=IvoaComponentMetadata(name="compute-001"),
             cores=cores,
         )
 
-    return ExecutionRequest(executable=executable, compute=compute)
+    return IvoaExecutionRequest(executable=executable, compute=compute)
