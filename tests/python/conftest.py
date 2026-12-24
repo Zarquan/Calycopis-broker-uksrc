@@ -178,6 +178,16 @@
 #       "value": 1,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 16,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -196,13 +206,14 @@ directory (``/etc/calycopis`` by default) instead of environment variables:
                           state-transition tests (``spring.datasource``).
 
 Provides session-scoped fixtures that:
-- Seed test identities into the broker via the admin endpoint
+- Seed test identities into the broker through the generated admin client
 - Create authenticated ExecutionBrokerClient instances for each test user
+- Create authenticated, anonymous and non-admin `CecropsAdminClient` instances
 
-The config directory can be overridden with the ``CALYCOPIS_CONFIG_DIR``
+The config directory can be overridden with the ``CALYCOPIS_BROKER_CONFIG_PATH``
 environment variable for non-standard setups. The broker URL defaults to the
-development container name (``CALYCOPIS_DEV_NAME``, falling back to
-``calycopis-dev``) and can be overridden with ``CALYCOPIS_URL``.
+broker container name (``CALYCOPIS_BROKER_HOSTNAME``, falling back to
+``calycopis-broker``) and can be overridden with ``CALYCOPIS_URL``.
 """
 
 import base64
@@ -225,6 +236,14 @@ from datetime import datetime, timezone
 import pytest
 import yaml
 
+from calycopis_cecrops_client import ApiException as CecropsApiException
+from calycopis_cecrops_client.exceptions import ConflictException as CecropsConflictException
+from calycopis_cecrops_client.models import (
+    CecropsComputePoolUpdate,
+    CecropsIdentityCreate,
+    CecropsStoragePoolUpdate,
+)
+from calycopis_cecrops_client.wrappers import CecropsAdminClient
 from calycopis_openapi_client import ApiClient, Configuration
 from calycopis_openapi_client.exceptions import NotFoundException
 from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
@@ -292,6 +311,30 @@ def admin_credentials():
     data = _load_yaml("admin.yaml")
     admin = data["calycopis"]["admin"]
     return admin["username"], admin["password"]
+
+
+def _make_admin_client(username=None, password=None):
+    """Create a generated Cecrops admin client.
+
+    With no credentials this uses the admin account from admin.yaml. Other
+    credentials create an authenticated client with that identity.
+    """
+    if username is None and password is None:
+        username, password = admin_credentials()
+    if username is None or password is None:
+        raise ValueError("Admin client credentials need both a username and a password")
+    return CecropsAdminClient(
+        host=CALYCOPIS_URL,
+        username=username,
+        password=password,
+    )
+
+
+def _make_anonymous_admin_client():
+    """Create an unauthenticated generated Cecrops admin client."""
+    return CecropsAdminClient(
+        host=CALYCOPIS_URL,
+    )
 
 
 def test_data(name):
@@ -585,43 +628,31 @@ def _random_password():
     return secrets.token_urlsafe(16)
 
 
-def _seed_user(username, password, admin_username, admin_password):
-    """Create a user identity via the admin endpoint.
+def _seed_user(admin_client, username, password):
+    """Create a user identity through the generated admin client.
 
     Returns the UUID of the created identity.
-    Handles 409 Conflict gracefully (user already exists).
+    Handles a conflict gracefully (the user already exists).
     """
-    url = f"{CALYCOPIS_URL}/admin/identities"
-    # Debug: show the exact request URL so a misconfigured base URL
-    # (e.g. one with a trailing slash producing '//admin/identities')
-    # is immediately obvious in the test output.
-    print(f"[seed-user] POST {url}")
-    data = json.dumps({"username": username, "password": password}).encode("utf-8")
-    creds = base64.b64encode(
-        f"{admin_username}:{admin_password}".encode("utf-8")
-    ).decode("utf-8")
-
-    req = urllib.request.Request(url, data=data, method="POST")
-    req.add_header("Content-Type", "application/json")
-    req.add_header("Accept", "application/json")
-    req.add_header("Authorization", f"Basic {creds}")
-
+    print(f"[seed-user] POST {CALYCOPIS_URL}/admin/identities")
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-            return body.get("uuid")
-    except urllib.error.HTTPError as e:
-        if e.code == 409:
-            # The identity already exists. The broker returns an RFC 9457
-            # problem details body without the existing UUID, so there is
-            # nothing to return. The random test usernames make this path
-            # very unlikely.
-            e.read()
-            return None
+        identity = admin_client.admin_identity.admin_identity_create(
+            CecropsIdentityCreate(
+                username=username,
+                password=password,
+            )
+        )
+        return identity.uuid
+    except CecropsConflictException:
+        # The identity already exists. The broker returns an RFC 9457
+        # problem details body without the existing UUID, so there is
+        # nothing to return. The random test usernames make this path
+        # very unlikely.
+        return None
+    except CecropsApiException as error:
         raise RuntimeError(
-            f"Failed to seed user '{username}': HTTP {e.code} "
-            f"- request {url} - {e.read().decode('utf-8', errors='replace')}"
-        ) from e
+            f"Failed to seed user '{username}': {error}"
+        ) from error
 
 
 def _make_authenticated_client(host, username, password):
@@ -646,16 +677,40 @@ def _server_reachable():
         return False
 
 
-def admin_request(method, path, body=None):
-    """Call the admin API and return (status, body text).
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not follow an HTTP redirect, so its status and Location are visible."""
 
-    The pool clean-up fixtures use this, and so do the state tests that need
-    to read the enabled pool's allocation. It is deliberately small: tests
-    that assert detailed admin behaviour still keep their own helpers.
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        return None
+
+
+def raw_admin_request(
+    method,
+    path,
+    body=None,
+    username=None,
+    password=None,
+    follow_redirects=True,
+):
+    """Make a raw admin request for protocol-level tests.
+
+    This is deliberately narrow. The generated client validates request
+    models before sending them, so tests that need missing, blank, malformed
+    or non-canonical values cannot use it, and a redirect is followed by
+    default, so a test that needs the 303 itself can turn that off. All normal
+    admin operations should use the generated client instead.
+
+    The request is authenticated as the admin unless another username and
+    password are supplied. Errors are returned, not raised, so tests can
+    assert the status code. The problem+json Accept header matches the error
+    representation and the generated allocation-create transport.
     """
-    admin_username, admin_password = admin_credentials()
+    if username is None and password is None:
+        username, password = admin_credentials()
+    if username is None or password is None:
+        raise ValueError("Raw admin requests need both a username and a password")
     credentials = base64.b64encode(
-        f"{admin_username}:{admin_password}".encode("utf-8")
+        f"{username}:{password}".encode("utf-8")
     ).decode("utf-8")
     data = None
     if body is not None:
@@ -665,15 +720,18 @@ def admin_request(method, path, body=None):
         data=data,
         method=method,
     )
-    request.add_header("Accept", "application/json")
+    request.add_header("Accept", "application/problem+json")
     request.add_header("Authorization", f"Basic {credentials}")
     if data is not None:
         request.add_header("Content-Type", "application/json")
+    opener = urllib.request.build_opener()
+    if not follow_redirects:
+        opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return response.status, response.read().decode("utf-8")
+        with opener.open(request, timeout=10) as response:
+            return response.status, dict(response.headers), response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        return error.code, error.read().decode("utf-8")
+        return error.code, dict(error.headers), error.read().decode("utf-8")
 
 
 def enabled_pool_allocation():
@@ -683,30 +741,29 @@ def enabled_pool_allocation():
     Returning None lets those tests skip with a message naming the missing
     configuration, rather than assuming a global capacity.
     """
-    status, body = admin_request("GET", "/admin/pools/compute")
-    if status != 200:
+    client = _make_admin_client()
+    try:
+        pools = client.compute_pools.compute_pool_list()
+        enabled = [pool for pool in pools if pool.enabled]
+        if len(enabled) != 1:
+            return None
+        pool = enabled[0]
+        allocations = client.compute_allocations.compute_pool_allocation_list(
+            pool.uuid
+        )
+    except CecropsApiException:
         return None
-    pools = json.loads(body)
-    enabled = [pool for pool in pools if pool.get("enabled")]
-    if len(enabled) != 1:
-        return None
-    pool = enabled[0]
-    status, body = admin_request(
-        "GET",
-        f"/admin/pools/compute/{pool['uuid']}/allocations",
-    )
-    if status != 200:
-        return None
-    allocations = json.loads(body)
     if len(allocations) != 1:
         return None
     allocation = allocations[0]
-    if allocation.get("end") is not None:
+    if allocation.end is not None:
+        return None
+    if allocation.start is None or allocation.start.timestamp() != 0:
         return None
     return {
-        "pool": pool["uuid"],
-        "cores": allocation.get("cores"),
-        "memory": allocation.get("memory"),
+        "pool": str(pool.uuid),
+        "cores": allocation.cores,
+        "memory": allocation.memory,
     }
 
 
@@ -730,7 +787,7 @@ TEST_POOL_NAME_PREFIXES = (
 )
 
 
-def _disarm_non_default_pools():
+def _disarm_non_default_pools(admin_client):
     """Disable enabled compute pools created by the tests.
 
     From Stage 6 the offer factory asks every enabled pool, not just the
@@ -742,40 +799,38 @@ def _disarm_non_default_pools():
     Configured pools are left enabled, because the state tests need whichever
     pool the deployment declared, and the race tests need its allocation.
     """
-    status, body = admin_request("GET", "/admin/pools/compute")
-    if status != 200:
-        return
-    for pool in json.loads(body):
-        if not pool["enabled"]:
+    for pool in admin_client.compute_pools.compute_pool_list():
+        if not pool.enabled:
             continue
-        if not pool["name"].startswith(TEST_POOL_NAME_PREFIXES):
+        if not pool.name.startswith(TEST_POOL_NAME_PREFIXES):
             continue
-        admin_request(
-            "POST",
-            f"/admin/pools/compute/{pool['uuid']}",
-            {"enabled": False},
+        admin_client.compute_pools.compute_pool_update(
+            pool.uuid,
+            CecropsComputePoolUpdate(
+                kind="uri:compute-pool-update",
+                enabled=False,
+            ),
         )
 
 
-def _disarm_non_default_storage_pools():
+def _disarm_non_default_storage_pools(admin_client):
     """Disable enabled storage pools created by the tests.
 
     Stage 8 asks every enabled storage pool of a result's class. A test pool
     left enabled would bid in later offer and state tests, so disarm the
     prefixes those tests use.
     """
-    status, body = admin_request("GET", "/admin/pools/storage")
-    if status != 200:
-        return
-    for pool in json.loads(body):
-        if not pool["enabled"]:
+    for pool in admin_client.storage_pools.storage_pool_list():
+        if not pool.enabled:
             continue
-        if not pool["name"].startswith(TEST_POOL_NAME_PREFIXES):
+        if not pool.name.startswith(TEST_POOL_NAME_PREFIXES):
             continue
-        admin_request(
-            "POST",
-            f"/admin/pools/storage/{pool['uuid']}",
-            {"enabled": False},
+        admin_client.storage_pools.storage_pool_update(
+            pool.uuid,
+            CecropsStoragePoolUpdate(
+                kind="uri:storage-pool-update",
+                enabled=False,
+            ),
         )
 
 
@@ -787,6 +842,18 @@ def _disarm_non_default_storage_pools():
 def broker_url():
     """The base URL of the Calycopis broker under test."""
     return CALYCOPIS_URL
+
+
+@pytest.fixture(scope="session")
+def admin_client():
+    """Authenticated generated client for the broker admin."""
+    return _make_admin_client()
+
+
+@pytest.fixture(scope="session")
+def anonymous_admin_client():
+    """Unauthenticated generated client for the broker admin."""
+    return _make_anonymous_admin_client()
 
 
 @pytest.fixture(scope="session")
@@ -802,27 +869,33 @@ def bob_creds():
 
 
 @pytest.fixture(scope="session", autouse=True)
-def seed_identities(alice_creds, bob_creds):
+def seed_identities(alice_creds, bob_creds, admin_client):
     """Seed test identities into the broker before any tests run."""
     if not _server_reachable():
         pytest.skip(f"Calycopis broker not reachable at {CALYCOPIS_URL}")
-    admin_username, admin_password = admin_credentials()
     _seed_user(
+        admin_client,
         alice_creds["username"],
         alice_creds["password"],
-        admin_username,
-        admin_password,
     )
     _seed_user(
+        admin_client,
         bob_creds["username"],
         bob_creds["password"],
-        admin_username,
-        admin_password,
+    )
+
+
+@pytest.fixture(scope="session")
+def alice_admin_client(seed_identities, alice_creds):
+    """Generated admin client authenticated as the local Alice identity."""
+    return _make_admin_client(
+        alice_creds["username"],
+        alice_creds["password"],
     )
 
 
 @pytest.fixture(scope="session", autouse=True)
-def disarm_leftover_pools(seed_identities):
+def disarm_leftover_pools(seed_identities, admin_client):
     """Disable enabled pools left behind by an earlier test run.
 
     The broker database survives between runs in the development container,
@@ -830,13 +903,13 @@ def disarm_leftover_pools(seed_identities):
     would otherwise change which pool supplies a later run's offers.
     """
     if _server_reachable():
-        _disarm_non_default_pools()
-        _disarm_non_default_storage_pools()
+        _disarm_non_default_pools(admin_client)
+        _disarm_non_default_storage_pools(admin_client)
     yield
 
 
 @pytest.fixture(autouse=True)
-def disarm_test_pools():
+def disarm_test_pools(admin_client):
     """Disable enabled non-default pools after each test.
 
     Tests create pools to exercise the admin and policy endpoints. A pool
@@ -845,8 +918,8 @@ def disarm_test_pools():
     """
     yield
     if _server_reachable():
-        _disarm_non_default_pools()
-        _disarm_non_default_storage_pools()
+        _disarm_non_default_pools(admin_client)
+        _disarm_non_default_storage_pools(admin_client)
 
 
 @pytest.fixture(scope="session")

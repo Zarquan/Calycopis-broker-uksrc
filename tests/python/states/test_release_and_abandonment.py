@@ -48,6 +48,16 @@
 #       "value": 9,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -67,7 +77,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from calycopis_conftest import admin_request
+from calycopis_cecrops_client.models import CecropsStoragePoolUpdate
 from calycopis_openapi_client.exceptions import BadRequestException
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
@@ -274,17 +284,18 @@ def test_concurrent_accepts_only_one_succeeds(client, database):
         _wait_for_release_requests(database, offer.meta.uuid)
 
 
-def test_storage_failure_rejects_and_releases(client, database):
+def test_storage_failure_rejects_and_releases(client, database, admin_client):
     """A failed storage candidate is rejected and its components are released."""
     bind_pool = database.storage_pool_uuid("default-bind")
     assert bind_pool is not None
 
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{bind_pool}",
-        {"enabled": False},
+    admin_client.storage_pools.storage_pool_update(
+        bind_pool,
+        CecropsStoragePoolUpdate(
+            kind="uri:storage-pool-update",
+            enabled=False,
+        ),
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
     try:
         request = _make_request(
             "states-release-failure-" + uuid.uuid4().hex[:8]
@@ -331,12 +342,13 @@ def test_storage_failure_rejects_and_releases(client, database):
                 f"phases {component_phases}"
             )
     finally:
-        status, body = admin_request(
-            "POST",
-            f"/admin/pools/storage/{bind_pool}",
-            {"enabled": True},
+        admin_client.storage_pools.storage_pool_update(
+            bind_pool,
+            CecropsStoragePoolUpdate(
+                kind="uri:storage-pool-update",
+                enabled=True,
+            ),
         )
-        assert status == 200, f"Failed to restore the bind pool: {status}: {body}"
 
 
 def test_abandoned_storage_offer_expires(client, database):

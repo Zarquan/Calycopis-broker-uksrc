@@ -48,6 +48,16 @@
 #       "value": 2,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 23,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -55,9 +65,9 @@
 """
 Integration tests for the RFC 9457 problem details error responses.
 
-These tests inspect the raw HTTP response rather than the generated
-client's exception classes, so they can assert the media type and the
-problem document members directly.
+These tests inspect the raw HTTP response for the execution endpoints, and
+the generated client exception bodies for admin endpoints, so they can assert
+the media type and the problem document members directly.
 
 Requires:
   - A running Calycopis broker with the RFC 9457 responses.
@@ -72,6 +82,11 @@ import uuid
 
 import pytest
 
+from calycopis_cecrops_client.exceptions import ConflictException, ForbiddenException
+from calycopis_cecrops_client.models import (
+    CecropsIdentityCreate,
+    CecropsProblemDetails,
+)
 from calycopis_conftest import admin_credentials
 from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
 from calycopis_openapi_client.models.ivoa_component_metadata import IvoaComponentMetadata
@@ -191,6 +206,42 @@ def _assert_problem(status, headers, body, expected_status, expected_type=None, 
     return data
 
 
+def _assert_client_problem(
+    error,
+    expected_status,
+    expected_type=None,
+    expected_instance=None,
+):
+    """Assert a generated-client exception carries an RFC 9457 problem."""
+    assert error.status == expected_status, (
+        f"Expected HTTP {expected_status}, got {error.status}"
+    )
+    content_type = None
+    if error.headers is not None:
+        content_type = error.headers.get("Content-Type")
+        if content_type is None:
+            content_type = error.headers.get("content-type")
+    assert content_type is not None, "The problem response must set a content type"
+    assert content_type.split(";")[0].strip() == PROBLEM_TYPE, (
+        f"Expected {PROBLEM_TYPE}, got {content_type}"
+    )
+    problem = CecropsProblemDetails.from_json(error.body)
+    assert problem.status == expected_status, (
+        f"Expected problem status {expected_status}, got {problem.status}"
+    )
+    assert problem.title, "The problem must have a title"
+    assert problem.instance, "The problem must have an instance"
+    if expected_type is not None:
+        assert problem.type == expected_type, (
+            f"Expected problem type {expected_type}, got {problem.type}"
+        )
+    if expected_instance is not None:
+        assert problem.instance == expected_instance, (
+            f"Expected problem instance {expected_instance}, got {problem.instance}"
+        )
+    return problem
+
+
 def _offered_session(alice_client) -> str:
     """Submit an offer-set request and return an offered session UUID."""
     response = alice_client.submit_execution(
@@ -286,23 +337,24 @@ class TestProblemDetails:
             "The 401 response must preserve the Basic challenge"
         )
 
-    def test_non_admin_identity_request_returns_problem(self, alice_creds):
+    def test_non_admin_identity_request_returns_problem(self, alice_admin_client):
         """An authenticated non-admin gets a 403 problem document."""
-        status, headers, body = _request(
-            "POST",
-            "/admin/identities",
-            username=alice_creds["username"],
-            password=alice_creds["password"],
-            data={"username": "not-an-admin", "password": "not-a-password"},
-        )
-        _assert_problem(
-            status,
-            headers,
-            body,
-            403,
-            "urn:ivoa:calycopis:error:access-denied",
-            "/admin/identities",
-        )
+        try:
+            alice_admin_client.admin_identity.admin_identity_create(
+                CecropsIdentityCreate(
+                    username="not-an-admin",
+                    password="not-a-password",
+                )
+            )
+        except ForbiddenException as error:
+            _assert_client_problem(
+                error,
+                403,
+                "urn:ivoa:calycopis:error:access-denied",
+                "/admin/identities",
+            )
+        else:
+            raise AssertionError("A local identity must not be allowed to create identities")
 
     def test_missing_identity_username_returns_problem(self):
         """A missing identity username returns an invalid-identity problem."""
@@ -350,40 +402,34 @@ class TestProblemDetails:
             "The problem detail must explain that the password is required"
         )
 
-    def test_duplicate_identity_returns_problem(self):
+    def test_duplicate_identity_returns_problem(self, admin_client):
         """A duplicate identity returns an identity-name-in-use problem."""
-        username, password = admin_credentials()
         identity = f"problem-identity-{uuid.uuid4().hex[:8]}"
-        status, headers, body = _request(
-            "POST",
-            "/admin/identities",
-            username=username,
-            password=password,
-            data={"username": identity, "password": "not-a-real-password"},
-            accept="application/json",
+        admin_client.admin_identity.admin_identity_create(
+            CecropsIdentityCreate(
+                username=identity,
+                password="not-a-real-password",
+            )
         )
-        assert status == 201, (
-            f"Expected the first identity creation to succeed, got {status}: {body}"
-        )
-        status, headers, body = _request(
-            "POST",
-            "/admin/identities",
-            username=username,
-            password=password,
-            data={"username": identity, "password": "not-a-real-password"},
-            accept="application/json",
-        )
-        data = _assert_problem(
-            status,
-            headers,
-            body,
-            409,
-            "urn:ivoa:calycopis:error:identity-name-in-use",
-            "/admin/identities",
-        )
-        assert identity in data.get("detail", ""), (
-            "The problem detail must name the duplicate identity"
-        )
+        try:
+            admin_client.admin_identity.admin_identity_create(
+                CecropsIdentityCreate(
+                    username=identity,
+                    password="not-a-real-password",
+                )
+            )
+        except ConflictException as error:
+            data = _assert_client_problem(
+                error,
+                409,
+                "urn:ivoa:calycopis:error:identity-name-in-use",
+                "/admin/identities",
+            )
+            assert identity in (data.detail or ""), (
+                "The problem detail must name the duplicate identity"
+            )
+        else:
+            raise AssertionError("A duplicate identity must be refused")
 
     def test_foreign_session_update_returns_problem(self, alice_client, bob_creds):
         """Updating another user's session returns a 403 problem document."""

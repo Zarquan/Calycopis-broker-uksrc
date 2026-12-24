@@ -1,7 +1,7 @@
 /*
  * <meta:header>
  *   <meta:licence>
- *     Copyright (c) 2026, University of Manchester (http://www.manchester.ac.uk/)
+ *     Copyright (C) 2026 University of Manchester.
  *
  *     This information is free software: you can redistribute it and/or modify
  *     it under the terms of the GNU General Public License as published by
@@ -14,68 +14,53 @@
  *     GNU General Public License for more details.
  *
  *     You should have received a copy of the GNU General Public License
- *     along with this software. If not, see <http://www.gnu.org/licenses/>.
+ *     along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *   </meta:licence>
  * </meta:header>
  *
  * AIMetrics: [
  *     {
- *     "timestamp": "2026-05-30T11:37:00",
- *     "name": "Cursor CLI",
- *     "version": "2026.02.13-41ac335",
- *     "model": "Claude 4.6 Opus (Thinking)",
- *     "contribution": {
- *       "value": 100,
- *       "units": "%"
- *       }
- *     },
- *     {
- *     "timestamp": "2026-12-22T11:10:00",
+ *     "timestamp": "2026-12-24T06:56:00",
  *     "name": "@deepseek-ai/dsh",
  *     "version": "0.2.2-rc.5",
- *     "model": "deepseek-v4.1-flash-1017",
+ *     "model": "deepseek-flash",
  *     "contribution": {
- *       "value": 15,
+ *       "value": 100,
  *       "units": "%"
  *       }
  *     }
  *   ]
  *
  */
-package net.ivoa.calycopis.broker.spring.webapp;
 
-import java.util.Map;
+package net.ivoa.calycopis.broker.spring.webapp.admin;
+
 import java.util.Optional;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
+import net.ivoa.calycopis.cecrops.spring.model.CecropsIdentityCreate;
 
 /**
- * Admin endpoint for managing user identities.
- * Requires ADMIN authority (authenticated via admin.yaml credentials).
+ * Admin operations for local identities.
  *
  */
 @Slf4j
-@RestController
-@RequestMapping("/admin/identities")
-public class AdminIdentityController
+@Service
+public class AdminIdentityService
     {
 
     private final IdentityEntityFactory identityFactory;
+
     private final PasswordEncoder passwordEncoder;
 
-    public AdminIdentityController(
+    public AdminIdentityService(
         final IdentityEntityFactory identityFactory,
         final PasswordEncoder passwordEncoder
         ){
@@ -83,13 +68,13 @@ public class AdminIdentityController
         this.passwordEncoder = passwordEncoder;
         }
 
-    @PostMapping(produces = "application/json", consumes = "application/json")
-    public ResponseEntity<Map<String, String>> createIdentity(
-        @RequestBody final Map<String, String> request
-        ){
-        String username = request.get("username");
-        String password = request.get("password");
-
+    /**
+     * Create a local identity.
+     *
+     */
+    public IdentityEntity create(final CecropsIdentityCreate request)
+        {
+        String username = request.getUsername();
         if (username == null || username.isBlank())
             {
             throw new BrokerProblemException(
@@ -98,6 +83,7 @@ public class AdminIdentityController
                 );
             }
 
+        String password = request.getPassword();
         if (password == null || password.isBlank())
             {
             throw new BrokerProblemException(
@@ -106,7 +92,9 @@ public class AdminIdentityController
                 );
             }
 
-        Optional<IdentityEntity> existing = this.identityFactory.findByUsername(username);
+        Optional<IdentityEntity> existing = this.identityFactory.findByUsername(
+            username
+            );
         if (existing.isPresent())
             {
             log.debug("Identity already exists for username [{}]", username);
@@ -117,15 +105,13 @@ public class AdminIdentityController
             }
 
         String passwordHash = this.passwordEncoder.encode(password);
-        IdentityEntity identity = this.identityFactory.create(username, passwordHash);
+        IdentityEntity identity = this.identityFactory.create(
+            username,
+            passwordHash
+            );
 
         log.info("Created identity [{}] for username [{}]", identity.getUuid(), username);
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-            Map.of(
-                "uuid", identity.getUuid().toString(),
-                "username", username
-                )
-            );
+        return identity;
         }
 
     }

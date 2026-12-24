@@ -40,6 +40,16 @@
     |       "value": 5,
     |       "units": "%"
     |       }
+    |     },
+    |     {
+    |     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+    |     "name": "@deepseek-ai/dsh",
+    |     "version": "0.2.2-rc.5",
+    |     "model": "deepseek-flash",
+    |     "contribution": {
+    |       "value": 2,
+    |       "units": "%"
+    |       }
     |     }
     |   ]
     |
@@ -126,6 +136,16 @@
             <groupId>net.ivoa.calycopis</groupId>
             <artifactId>calycopis-openapi-spring</artifactId>
             <version>${env.CALYCOPIS_OPENAPI_SPRING_VERSION}</version>
+        </dependency>
+
+        <!--+
+            | Include the Spring Boot classes generated from the Cecrops admin schema.
+            | https://github.com/uksrc/Calycopis-cecrops
+            +-->
+        <dependency>
+            <groupId>net.ivoa.calycopis</groupId>
+            <artifactId>calycopis-cecrops-spring</artifactId>
+            <version>${env.CALYCOPIS_CECROPS_SPRING_VERSION}</version>
         </dependency>
 
         <!--+

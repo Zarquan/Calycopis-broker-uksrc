@@ -18,6 +18,19 @@
 #     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #   </meta:licence>
 # </meta:header>
+# AIMetrics: [
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 24,
+#       "units": "%"
+#       }
+#     }
+#   ]
+#
 #
 #
 
@@ -39,10 +52,25 @@ CALYCOPIS_OPENAPI_PYTHON_VERSION=$(
     yq '.openapi.python.version' "${configfile:?}"
     )
 
+CALYCOPIS_CECROPS_SCHEMA_VERSION=$(
+    yq '.cecrops.schema.version' "${configfile:?}"
+    )
+
+CALYCOPIS_CECROPS_SPRING_VERSION=$(
+    yq '.cecrops.spring.version' "${configfile:?}"
+    )
+
+CALYCOPIS_CECROPS_PYTHON_VERSION=$(
+    yq '.cecrops.python.version' "${configfile:?}"
+    )
+
 export CALYCOPIS_BROKER_VERSION
 export CALYCOPIS_OPENAPI_SCHEMA_VERSION
 export CALYCOPIS_OPENAPI_SPRING_VERSION
 export CALYCOPIS_OPENAPI_PYTHON_VERSION
+export CALYCOPIS_CECROPS_SCHEMA_VERSION
+export CALYCOPIS_CECROPS_SPRING_VERSION
+export CALYCOPIS_CECROPS_PYTHON_VERSION
 
 #
 # Update GitHub environment variables.
@@ -53,6 +81,9 @@ CALYCOPIS_BROKER_VERSION=${CALYCOPIS_BROKER_VERSION}
 CALYCOPIS_OPENAPI_SCHEMA_VERSION=${CALYCOPIS_OPENAPI_SCHEMA_VERSION}
 CALYCOPIS_OPENAPI_SPRING_VERSION=${CALYCOPIS_OPENAPI_SPRING_VERSION}
 CALYCOPIS_OPENAPI_PYTHON_VERSION=${CALYCOPIS_OPENAPI_PYTHON_VERSION}
+CALYCOPIS_CECROPS_SCHEMA_VERSION=${CALYCOPIS_CECROPS_SCHEMA_VERSION}
+CALYCOPIS_CECROPS_SPRING_VERSION=${CALYCOPIS_CECROPS_SPRING_VERSION}
+CALYCOPIS_CECROPS_PYTHON_VERSION=${CALYCOPIS_CECROPS_PYTHON_VERSION}
 EOF
 fi
 

@@ -18,6 +18,19 @@
 #     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #   </meta:licence>
 # </meta:header>
+# AIMetrics: [
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
+#     }
+#   ]
+#
 #
 # DEPRECATED - the test container is no longer used.
 #
@@ -29,6 +42,9 @@
     echo "CALYCOPIS_OPENAPI_SCHEMA_VERSION [${CALYCOPIS_OPENAPI_SCHEMA_VERSION}]"
     echo "CALYCOPIS_OPENAPI_SPRING_VERSION [${CALYCOPIS_OPENAPI_SPRING_VERSION}]"
     echo "CALYCOPIS_OPENAPI_PYTHON_VERSION [${CALYCOPIS_OPENAPI_PYTHON_VERSION}]"
+    echo "CALYCOPIS_CECROPS_SCHEMA_VERSION [${CALYCOPIS_CECROPS_SCHEMA_VERSION}]"
+    echo "CALYCOPIS_CECROPS_SPRING_VERSION [${CALYCOPIS_CECROPS_SPRING_VERSION}]"
+    echo "CALYCOPIS_CECROPS_PYTHON_VERSION [${CALYCOPIS_CECROPS_PYTHON_VERSION}]"
 
     echo "CONTAINER_PATH [${CONTAINER_PATH}]"
     echo "CONTAINER_HOST [${CONTAINER_HOST}]"
@@ -48,6 +64,9 @@
             --build-arg "CALYCOPIS_BROKER_VERSION=${CALYCOPIS_BROKER_VERSION}" \
             --build-arg "CALYCOPIS_OPENAPI_SPRING_VERSION=${CALYCOPIS_OPENAPI_SPRING_VERSION}" \
             --build-arg "CALYCOPIS_OPENAPI_PYTHON_VERSION=${CALYCOPIS_OPENAPI_PYTHON_VERSION}" \
+            --build-arg "CALYCOPIS_CECROPS_SCHEMA_VERSION=${CALYCOPIS_CECROPS_SCHEMA_VERSION}" \
+            --build-arg "CALYCOPIS_CECROPS_SPRING_VERSION=${CALYCOPIS_CECROPS_SPRING_VERSION}" \
+            --build-arg "CALYCOPIS_CECROPS_PYTHON_VERSION=${CALYCOPIS_CECROPS_PYTHON_VERSION}" \
             --tag "calycopis/python-tester:latest" \
             --tag "calycopis/python-tester:${CALYCOPIS_BROKER_VERSION}" \
             tests/python

@@ -448,6 +448,16 @@
         "value": 3,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 11,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -469,6 +479,7 @@ This project implements the IVOA Execution Broker service as a Spring Boot web a
    |---------------------|--------------------------------|---------|
    | `CALYCOPIS_CODE`    | `/Calycopis/Calycopis-broker`  | This project — the Execution Broker clone. |
    | `TREBULA_CODE`      | `/Calycopis/Calycopis-openapi` | The Calycopis-openapi clone — schema and generated code. |
+   | `CECROPS_CODE`      | `/Calycopis/Calycopis-cecrops` | The Calycopis-cecrops clone — admin schema and generated code. |
    | `LITHOSIA_CODE`     | `/Zarquan/lithosia-quadra`     | The deployment project — container images and launch scripts. |
    | `DSH_HOME`          | `/opt/dsh`                     | The DSH harness home — configuration, profiles and session state, mounted separately from any project source. |
    | `CALYCOPIS_SCRATCH` | `/Calycopis/agents/scratch`    | Scratch space for agents — durable across container restarts, and outside both repositories. |
@@ -487,7 +498,7 @@ This project implements the IVOA Execution Broker service as a Spring Boot web a
    * `calycopis.env` — where the **source** is. It mirrors the host's
      `${HOME}/calycopis.env`, giving the in-container location of each source
      clone (`CALYCOPIS_ROOT`, `CALYCOPIS_HOME`, `CALYCOPIS_CODE`,
-     `TREBULA_CODE`, `ISOBEON_CODE`).
+     `TREBULA_CODE`, `CECROPS_CODE`, `ISOBEON_CODE`).
    * `calycopis.vars` — where the **deployed services** are: configuration
      paths, pod, network and container names, ports, images and volumes.
      Runtime containers receive it with `--env-file`, and a deployment can layer
@@ -565,96 +576,63 @@ following endpoints:
    * Request body: IvoaAbstractUpdate (discriminated union of specific update types).
    * Response: IvoaAbstractExecutionSession.
    * Pattern: "patch by update-command" rather than JSON Patch – the kind of update and path decide what to change.
- * `POST /admin/identities` (AdminIdentityController)
-   * Creates an admin identity, returning JSON (content-type application/json).
-   * A missing username or password is `400` `urn:ivoa:calycopis:error:invalid-identity`; a username already in use is `409` `urn:ivoa:calycopis:error:identity-name-in-use`. Both errors are RFC 9457 problem details documents.
-   * Part of the local authentication support.
- * `POST /admin/pools/compute` (AdminComputePoolsController)
-   * Creates a compute pool from `{"name": ..., "description": ...}`, returning `201`
-     with a `Location` header and the pool.
-   * Pools are off-schema admin resources, so the body is a hand-written record
-     rather than a generated bean. A name already in use is `409`, a missing
-     name is `400`.
- * `GET /admin/pools/compute` (AdminComputePoolsController)
-   * Lists the compute pools, including the `default` pool seeded at startup,
-     with each pool's `priority` and `enabled` flag.
- * `GET /admin/pools/compute/{uuid}` (AdminComputePoolsController)
-   * Selects one pool, or `404` when the identifier matches nothing.
- * `POST /admin/pools/compute/{uuid}` (AdminComputePoolsController)
-   * Updates one pool from `{"priority": ..., "enabled": ...}`, returning `200`
-     with the updated pool.
-   * The pool endpoints require the `ADMIN` authority; the `/admin/**`
-     matcher comes before the blanket `GET` rule in `SecurityConfig`, which is
-     what keeps them closed.
- * `GET /admin/pools/compute/{pool-uuid}/allocations` (AdminComputePoolAllocationsController)
-   * Lists the allocations of one pool.
- * `POST /admin/pools/compute/{pool-uuid}/allocations` (AdminComputePoolAllocationsController)
-   * Creates an allocation from `{"cores": ..., "memory": ..., "start": ..., "end": ...}`,
-     returning `303` with a `Location` pointing at `/admin/allocations/compute/{uuid}`.
-   * The collection path carries the pool identifier; an individual allocation is
-     addressed by its own UUID, so no path carries two UUIDs.
- * `GET /admin/allocations/compute/{uuid}` (AdminComputeAllocationsController)
-   * Selects one allocation, or `404` when the identifier matches nothing.
- * `POST /admin/allocations/compute/{uuid}` (AdminComputeAllocationsController)
-   * Updates the sizes and window of one allocation. A change that would leave a
-     live reservation uncovered in any block is refused with `409`.
- * `DELETE /admin/allocations/compute/{uuid}` (AdminComputeAllocationsController)
-   * Deletes one allocation, or refuses with `409` for the same reason, and
-     answers `204` when it succeeds.
-   * Allocation writes run inside the booking transaction under the booking
-     advisory lock, so the check cannot commit against a stale reservation view.
-   * The allocation endpoints require the same `ADMIN` authority as the pool
-     endpoints.
- * `GET /admin/pools/compute/{pool-uuid}/policies` (AdminComputePoolPoliciesController)
-   * Lists the policies of one pool, in creation order.
- * `POST /admin/pools/compute/{pool-uuid}/policies` (AdminComputePoolPoliciesController)
-   * Creates a policy from `{"kind": ..., "name": ..., ...}`, returning `201` with a
-     `Location` pointing at `/admin/policies/compute/{uuid}`.
- * `GET /admin/policies/compute/{uuid}` (AdminComputePoliciesController)
-   * Selects one policy, or `404` when the identifier matches nothing.
- * `POST /admin/policies/compute/{uuid}` (AdminComputePoliciesController)
-   * Updates one policy, returning `200` with the updated policy.
- * `DELETE /admin/policies/compute/{uuid}` (AdminComputePoliciesController)
-   * Deletes one policy and answers `204`.
-   * A policy name already in use in the same pool is `409`, and an invalid
-     policy specification is `400`.
-
- * `GET /admin/pools/storage` (AdminStoragePoolsController)
-   * Lists the storage pools, including `default-volume` and `default-bind`,
-     with each pool's storage class, priority, enabled flag and live view.
- * `POST /admin/pools/storage` (AdminStoragePoolsController)
-   * Creates a storage pool from `{"name": ..., "description": ..., "storageClass": ...}`,
-     returning `201` with a `Location` header and the pool.
-   * The class defaults to `VOLUME` when absent or blank; an unknown class is
-     rejected. The default pool names force their classes.
- * `GET /admin/pools/storage/{uuid}` (AdminStoragePoolsController)
-   * Selects one pool, or `404` when the identifier matches nothing.
- * `POST /admin/pools/storage/{uuid}` (AdminStoragePoolsController)
-   * Updates one pool from `{"priority": ..., "enabled": ...}`, returning `200`
-     with the updated pool.
- * `GET /admin/pools/storage/{pool-uuid}/allocations` (AdminStoragePoolAllocationsController)
-   * Lists the allocations of one pool.
- * `POST /admin/pools/storage/{pool-uuid}/allocations` (AdminStoragePoolAllocationsController)
-   * Creates an allocation from `{"size": ..., "start": ..., "end": ...}`.
- * `GET /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
-   * Selects one allocation, or `404`.
- * `POST /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
-   * Updates size and window, refusing with `409` when live storage in any block
-     would be left uncovered.
- * `DELETE /admin/allocations/storage/{uuid}` (AdminStorageAllocationsController)
-   * Deletes one allocation, or refuses with `409` for the same reason.
-   * Storage allocation writes run in the booking transaction under the storage
-     advisory lock.
- * `GET /admin/pools/storage/{pool-uuid}/policies` (AdminStoragePoolPoliciesController)
-   * Lists the policies of one pool.
- * `POST /admin/pools/storage/{pool-uuid}/policies` (AdminStoragePoolPoliciesController)
-   * Creates a policy from `{"kind": ..., "name": ..., ...}`.
- * `GET /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
-   * Selects one policy, or `404`.
- * `POST /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
-   * Updates one policy, returning `200`.
- * `DELETE /admin/policies/storage/{uuid}` (AdminStoragePoliciesController)
-   * Deletes one policy and answers `204`.
+ * `/admin` API (generated from the Calycopis-cecrops admin schema)
+   * The admin API is defined in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops)
+     project, not in the ExecutionBroker schema. The broker depends on the generated
+     `calycopis-cecrops-spring` artifact and implements the generated `AdminApiDelegate`
+     in `spring/webapp/admin/`; the generated `AdminApiController` serves the same
+     `/admin/**` paths.
+   * All admin endpoints require the `ADMIN` authority. The `/admin/**` matcher comes
+     before the blanket `GET` rule in `SecurityConfig`, which keeps them closed.
+   * The server reads and writes generated `Cecrops*` models, with JSON and YAML
+     supported for successful responses. Updates use a concrete `CecropsUpdate`
+     variant selected by `kind` (for example `uri:compute-pool-update`).
+   * Pools, allocations and policies are no longer hand-written DTOs. Their request
+     and response classes are generated from the admin schema.
+   * Endpoints:
+     * `POST /admin/identities` creates a local identity. A missing or blank username
+       or password is `400` `urn:ivoa:calycopis:error:invalid-identity`; a username
+       already in use is `409` `urn:ivoa:calycopis:error:identity-name-in-use`.
+     * Compute pools: `POST /admin/pools/compute`, `GET /admin/pools/compute`,
+       `GET /admin/pools/compute/{uuid}` and `POST /admin/pools/compute/{uuid}`.
+     * Compute pool allocations: `GET` and `POST` under
+       `/admin/pools/compute/{pool-uuid}/allocations`; individual allocations are
+       under `/admin/allocations/compute/{uuid}` with `GET`, `POST` and `DELETE`.
+     * Compute pool policies: `GET` and `POST` under
+       `/admin/pools/compute/{pool-uuid}/policies`; individual policies are under
+       `/admin/policies/compute/{uuid}` with `GET`, `POST` and `DELETE`.
+     * Storage pools: `POST /admin/pools/storage`, `GET /admin/pools/storage`,
+       `GET /admin/pools/storage/{uuid}` and `POST /admin/pools/storage/{uuid}`.
+     * Storage pool allocations: `GET` and `POST` under
+       `/admin/pools/storage/{pool-uuid}/allocations`; individual allocations are
+       under `/admin/allocations/storage/{uuid}` with `GET`, `POST` and `DELETE`.
+     * Storage pool policies: `GET` and `POST` under
+       `/admin/pools/storage/{pool-uuid}/policies`; individual policies are under
+       `/admin/policies/storage/{uuid}` with `GET`, `POST`, and `DELETE`.
+   * Pool, policy and identity creation answer `201` with a `Location` where the
+     resource has an item path. Allocation creation answers `303` with a `Location`
+     pointing at the new allocation. Updates answer `200`, deletes answer `204`, and
+     missing resources answer `404`. The `303` allocation-create status is retained
+     pending issue #4, which discusses changing it to `201`.
+   * Update requests are schema-validated. A `kind` matching the wrong resource, a
+     missing `kind`, a non-schema enum or discriminator value, or a malformed UUID
+     path is refused with a problem-details response. The generated Bean Validation
+     runs before the delegate; the broker maps those failures to its existing
+     `invalid-*` problem types. Business validation (duplicate names, over-commit,
+     invalid windows and policy rules) is applied by the admin services.
+   * The generated allocation-create mapping advertises only
+     `application/problem+json`, because its success response is a bodyless `303`.
+     A raw client must send that `Accept` header; the generated Python client does.
+     A plain `application/json` Accept is refused by the generated mapping.
+   * The storage class accepts only the schema values `VOLUME` and `BIND`; an omitted
+     class defaults to `VOLUME`. Policy create requests use the lower-case kind names
+     (`memory-floor`, `memory-ceiling`, `owner`, `time-window`, and the storage
+     equivalents). Response models may omit unset optional fields, so absent values
+     mean `null`/absent in the wire representation.
+   * The Python integration tests use the generated client in
+     `calycopis_cecrops_client` (and its authenticated `CecropsAdminClient` wrapper)
+     for admin operations. Raw HTTP remains only for protocol-level cases
+     that the typed client cannot express, including a non-followed redirect.
 
 ### Security
 
@@ -674,7 +652,7 @@ following endpoints:
      records the pool its offer came from in a non-null `pool` column on
      `abstractcomputereservations`; the reservation built from an offer copies
      the pool from the offer.
-   * AbstractComputeResourcePool → SimpleComputeResourcePool (off-schema, like
+   * AbstractComputeResourcePool → SimpleComputeResourcePool (admin API, like
      identities: `uri:compute-pool`, stored in `abstractcomputeresourcepools`
      and `simplecomputeresourcepools`). A pool holds capacity rather than
      bookings, so it keeps the word resource. It carries a `priority` and an
@@ -685,13 +663,13 @@ following endpoints:
      name and UUID order, merges the offers, post-processes once, sorts by
      offer start and caps at the effective request limit.
      `SimpleComputeReservationQuery` is the scoped query.
-   * AbstractComputePoolPolicy → SimpleComputePoolPolicy (off-schema, stored in
+   * AbstractComputePoolPolicy → SimpleComputePoolPolicy (admin API, stored in
      `simplecomputepoolpolicies`). A policy belongs to one pool, has one of the
      kinds `memory-floor`, `memory-ceiling`, `owner` or `time-window`, and
      returns accepted or declined with reasons. A pool with no policies accepts
      every request; otherwise all policies must accept. An invalid configured
      policy disables its pool rather than being skipped.
-   * AbstractComputeAllocation → SimpleComputeAllocation (off-schema, like
+   * AbstractComputeAllocation → SimpleComputeAllocation (admin API, like
      pools: `uri:compute-allocation`, stored in `abstractcomputeallocations` and
      `simplecomputeallocations`). An allocation is a cores/memory window that
      supplies one pool; the pool's capacity in a block is the sum of the
@@ -700,18 +678,18 @@ following endpoints:
      256-core, 256-GiB allocation from the bootstrap; there is no separate
      global capacity setting. The query counts only live reservations made from
      the same pool, so capacity in one pool does not consume another.
-   * AbstractStorageResourcePool → SimpleStorageResourcePool (off-schema,
+   * AbstractStorageResourcePool → SimpleStorageResourcePool (admin API,
      `uri:storage-pool`, stored in `abstractstorageresourcepools` and
      `simplestorageresourcepools`). A pool serves exactly one storage class,
      carries priority and enabled, exposes its live reservations, and owns the
      storage `makeOffers` seam. `default-volume` and `default-bind` are seeded
      whether or not the configuration names them; a pool with no allocation
      gets a 1024-GiB fallback allocation.
-   * AbstractStorageAllocation → SimpleStorageAllocation (off-schema,
+   * AbstractStorageAllocation → SimpleStorageAllocation (admin API,
      `uri:storage-allocation`, stored in `abstractstorageallocations` and
      `simplestorageallocations`). An allocation is a size window that supplies
      one pool. Capacity in a block is the sum of the allocations covering it.
-   * AbstractStoragePoolPolicy → SimpleStoragePoolPolicy (off-schema, stored in
+   * AbstractStoragePoolPolicy → SimpleStoragePoolPolicy (admin API, stored in
      `simplestoragepoolpolicies`). The kinds are `size-floor`, `size-ceiling`,
      `owner` and `time-window`; all policies must accept for the pool to bid.
    * AbstractStorageReservation → SimpleStorageReservation. It records its
@@ -843,6 +821,11 @@ following endpoints:
  * The Calycopis-broker project uses Python client classes generated from the schema for testing.
  * The Python project for the Python client classes (`calycopis_openapi_client`) is generated into `${TREBULA_CODE}/codegen/python/client/target/`.
 
+ * The admin API is defined separately in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops) project, available at `${CECROPS_CODE}`.
+ * The broker depends on `net.ivoa.calycopis:calycopis-cecrops-spring`, using the version from `cecrops.spring.version` in `config.yaml` through `CALYCOPIS_CECROPS_SPRING_VERSION`.
+ * The Python admin tests use `calycopis_cecrops_client`, pinned by `cecrops.python.version` through `CALYCOPIS_CECROPS_PYTHON_VERSION`.
+ * The generated admin Spring classes are in the package `net.ivoa.calycopis.cecrops.spring.api` and `net.ivoa.calycopis.cecrops.spring.model`; the broker's implementation lives in `spring/webapp/admin/`.
+
 ## Package architecture
 
 The Java source code is split into two top-level package trees under
@@ -880,7 +863,8 @@ Contains all classes that depend on the Spring Framework (`org.springframework.*
 These are the concrete wiring that connects the domain logic to Spring Boot's
 dependency injection, transaction management, scheduling, and web layer.
 
- * `spring/webapp/` — API delegate implementations (`RequestsApiDelegateImpl`, `DirectApiDelegateImpl`, `OffersetsApiDelegateImpl`, `SessionsApiDelegateImpl`, `AdminIdentityController`), the main `@SpringBootApplication` class (`AmbleckApplication`), `BaseDelegateImpl`, `YamlConverter`, and `ServletInitializer`.
+ * `spring/webapp/` — ExecutionBroker API delegate implementations (`RequestsApiDelegateImpl`, `DirectApiDelegateImpl`, `OffersetsApiDelegateImpl`, `SessionsApiDelegateImpl`), the main `@SpringBootApplication` class (`AmbleckApplication`), `BaseDelegateImpl`, `YamlConverter`, and `ServletInitializer`.
+ * `spring/webapp/admin/` — the generated admin delegate implementation (`AdminApiDelegateImpl`), the focused admin operation services (`*AdminService`), and `AdminResponseMapper`. The generated `AdminApiController` from the Cecrops jar is discovered by the existing component scan.
  * `spring/jpa/` — All Spring Data `@Repository` interfaces (centralised in one package rather than co-located with entities).
  * `spring/platform/mock/` — `MockPlatformImpl` (`@Component`, `@Profile("mock")`) and `MockPlatformSettingsImpl`.
  * `spring/platform/docker/` — `DockerPlatformImpl` (`@Component`, `@Profile("docker")`).
@@ -1369,18 +1353,31 @@ GH_SECRET_FILE=/run/secrets/dsh-github-token-uksrc \
 
 ## Version management
 
- * All versions are defined in `config.yaml`:
-   * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.11`).
-   * `openapi.spring.version` - the generated Spring package version (currently `1.0.11-SNAPSHOT`).
-   * `openapi.python.version` - the generated Python client version (currently `1.0.11.dev0`).
-   * `broker.version` - the broker package version (currently `1.0.11-SNAPSHOT`).
- * `bin/versions.sh config.yaml` reads the file and exports the corresponding
-   environment variables (`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_SCHEMA_VERSION`,
-   `CALYCOPIS_OPENAPI_SPRING_VERSION`, `CALYCOPIS_OPENAPI_PYTHON_VERSION`).
- * The Maven build (`java/pom.xml`) takes its version and the schema package
-   version from these environment variables, so `bin/versions.sh` must be run
-   before any Maven build. When run inside a GitHub Actions job it also writes
-   the values to `GITHUB_ENV`.
+ * Three version families are defined in `config.yaml`:
+   * ExecutionBroker contract, under `openapi`:
+     * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.11`).
+     * `openapi.spring.version` - the generated Spring package version (currently `1.0.11-SNAPSHOT`).
+     * `openapi.python.version` - the generated Python client version (currently `1.0.11.dev0`).
+   * Admin contract, under `cecrops`:
+     * `cecrops.schema.version` - the admin schema version (currently `1.0.0`).
+     * `cecrops.spring.version` - the generated admin Spring package version (currently `1.0.0-SNAPSHOT`).
+     * `cecrops.python.version` - the generated admin Python client version (currently `1.0.0.dev0`).
+   * Broker product:
+     * `broker.version` - the broker package version (currently `1.0.12-SNAPSHOT`).
+ * The three families are independent pins. The broker's compatibility statement
+   for this revision is: broker `1.0.12-SNAPSHOT`, ExecutionBroker OpenAPI
+   `1.0.11`, and Calycopis-cecrops admin API `1.0.0`.
+ * The Cecrops values are explicit pins to the published Cecrops packages. They
+   are not inherited or refreshed automatically from the Cecrops project.
+ * `bin/versions.sh config.yaml` exports `CALYCOPIS_BROKER_VERSION`,
+   `CALYCOPIS_OPENAPI_SCHEMA_VERSION`, `CALYCOPIS_OPENAPI_SPRING_VERSION`,
+   `CALYCOPIS_OPENAPI_PYTHON_VERSION`, `CALYCOPIS_CECROPS_SCHEMA_VERSION`,
+   `CALYCOPIS_CECROPS_SPRING_VERSION` and `CALYCOPIS_CECROPS_PYTHON_VERSION`.
+ * The Maven build (`java/pom.xml`) takes its version and both generated Spring
+   package versions from these environment variables. The Python tests take
+   both generated Python client versions from them. `bin/versions.sh` must be
+   run before any Maven build or test install. When run inside a GitHub Actions
+   job it also writes the values to `GITHUB_ENV`.
 
 ## Maven build
 
@@ -1695,14 +1692,18 @@ observation window can begin after some of its run time has passed. See issues
 #115, #123 and #183.
 
 The Python tests use the Python client classes generated from the OpenAPI
-schema (`calycopis_openapi_client`) to test both the service functionality and
-cross-language interoperability between the Java service and a Python client.
+schema (`calycopis_openapi_client`) to test the ExecutionBroker API, and the
+admin client classes generated from the Calycopis-cecrops schema
+(`calycopis_cecrops_client`) to test the admin API. This covers both service
+functionality and cross-language interoperability between the Java service and
+the generated Python clients.
 
 In CI, the tests are containerised: `tests/python/bin/run-tests.sh` runs the
 `docker` and `any` suites against a docker-profile broker, then restarts the
 broker with the `mock` profile and runs the `mock` and `any` suites against it.
 The broker and test versions are passed as environment variables
-(`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_*_VERSION`). The `states` suite is
+(`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_*_VERSION`, and
+`CALYCOPIS_CECROPS_*_VERSION`). The `states` suite is
 not run in CI; it needs direct database access and a broker configured with a
 specific pool and allocation.
 

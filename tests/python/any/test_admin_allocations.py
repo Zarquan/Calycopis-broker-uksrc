@@ -38,6 +38,16 @@
 #       "value": 2,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 70,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -46,7 +56,9 @@
 """
 Integration tests for the admin compute allocation endpoints.
 
-Allocations are off-schema admin resources, so these tests use urllib directly.
+The admin allocation API is generated from the Calycopis-cecrops schema.
+These tests use the generated Python client for normal operations and raw
+HTTP only for schema-invalid requests and the non-followed 303 redirect.
 They cover the collection under a pool, the item by UUID, the authority rules,
 the values the controller refuses, and the effect allocations have on the
 available supply.
@@ -57,17 +69,24 @@ Requires:
   - The test identities seeded by conftest.py.
 """
 
-import base64
-import json
 import time
-import urllib.error
-import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from calycopis_conftest import admin_credentials
+from calycopis_cecrops_client.exceptions import (
+    ConflictException,
+    ForbiddenException,
+    NotFoundException,
+    UnauthorizedException,
+)
+from calycopis_cecrops_client.models import (
+    CecropsComputeAllocationCreate,
+    CecropsComputeAllocationUpdate,
+    CecropsComputePoolCreate,
+)
+from calycopis_conftest import raw_admin_request
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -85,111 +104,84 @@ from calycopis_openapi_client.wrappers import (
     SimpleComputeResource,
 )
 
-POOLS_PATH = "/admin/pools/compute"
-ALLOCATIONS_PATH = "/admin/allocations/compute"
 
 CANTLIEI_IMAGE = "ghcr.io/zarquan/heliophorus-cantliei:sha-831ee57"
 CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45fbb74bc526"
-
-BROKER_URL = None
-
-
-@pytest.fixture(autouse=True)
-def _use_broker_url(broker_url):
-    """Make the broker URL available to the raw HTTP helpers."""
-    global BROKER_URL
-    BROKER_URL = broker_url
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Keep a 303 visible instead of following it to the new resource."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
-
-
-def _auth_header(username: str, password: str) -> dict:
-    """Build a basic-auth header for the given credentials."""
-    credentials = base64.b64encode(
-        f"{username}:{password}".encode("utf-8")
-    ).decode("utf-8")
-    return {"Authorization": f"Basic {credentials}"}
-
-
-def _admin_auth() -> dict:
-    """The basic-auth header for the broker admin."""
-    username, password = admin_credentials()
-    return _auth_header(username, password)
-
-
-def _call(method: str, path: str, body=None, headers=None):
-    """Make a request and return (status, headers, body text).
-
-    HTTP errors are returned rather than raised, because the status codes are
-    what these tests assert. Redirects are not followed.
-    """
-    data = None
-    if body is not None:
-        data = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(
-        BROKER_URL + path,
-        data=data,
-        method=method
-    )
-    request.add_header("Accept", "application/json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    for name, value in (headers or {}).items():
-        request.add_header(name, value)
-    try:
-        with _OPENER.open(request, timeout=10) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8")
-    except urllib.error.HTTPError as error:
-        return error.code, dict(error.headers), error.read().decode("utf-8")
-
-
 def _pool_name() -> str:
     """A pool name that no other test run has used."""
     return "alloc-pool-" + uuid.uuid4().hex[:12]
 
 
-def _create_pool(name: str):
+def _create_pool(admin_client, name: str):
     """Create a pool and return its identifier."""
-    status, _, body = _call(
-        "POST",
-        POOLS_PATH,
-        body={"name": name, "description": "A pool for allocation tests."},
-        headers=_admin_auth()
-    )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    return json.loads(body)["uuid"]
+    return admin_client.compute_pools.compute_pool_create(
+        CecropsComputePoolCreate(
+            name=name,
+            description="A pool for allocation tests.",
+        )
+    ).uuid
 
 
-def _default_pool() -> dict:
+def _default_pool(admin_client):
     """The default pool, which the startup seed creates."""
-    status, _, body = _call("GET", POOLS_PATH, headers=_admin_auth())
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    for pool in json.loads(body):
-        if pool["name"] == "default":
+    for pool in admin_client.compute_pools.compute_pool_list():
+        if pool.name == "default":
             return pool
     raise AssertionError("The seeded default pool is missing from the pool list")
 
 
-def _create_allocation(pool_uuid: str, body):
-    """Create an allocation and return (status, headers, body)."""
-    return _call(
-        "POST",
-        f"{POOLS_PATH}/{pool_uuid}/allocations",
-        body=body,
-        headers=_admin_auth()
+def _create_allocation(
+    admin_client,
+    pool_uuid,
+    cores,
+    memory,
+    start=None,
+    end=None,
+):
+    """Create an allocation, follow its redirect, and return the allocation."""
+    return admin_client.create_compute_allocation(
+        pool_uuid,
+        CecropsComputeAllocationCreate(
+            cores=cores,
+            memory=memory,
+            start=start,
+            end=end,
+        ),
     )
+
+
+def _resize_allocation(admin_client, identifier, cores, memory, start, end):
+    """Change an allocation's sizes and window."""
+    return admin_client.compute_allocations.compute_allocation_update(
+        identifier,
+        CecropsComputeAllocationUpdate(
+            kind="uri:compute-allocation-update",
+            cores=cores,
+            memory=memory,
+            start=start,
+            end=end,
+        ),
+    )
+
+
+def _seeded_allocation(allocations):
+    """Find the single open-ended allocation the startup seed created."""
+    seeded = [
+        allocation
+        for allocation in allocations
+        if allocation.start.timestamp() == 0
+        and allocation.end is None
+    ]
+    assert len(seeded) == 1, (
+        f"The default pool should hold exactly one seeded allocation, got {allocations}"
+    )
+    return seeded[0]
 
 
 def _request_with_compute(name: str, cores: int, memory: int) -> IvoaExecutionRequest:
@@ -237,147 +229,106 @@ def _first_offer_uuid(response):
 # Allocation CRUD
 # ---------------------------------------------------------------------------
 
-def test_create_allocation_redirects_to_its_details():
+def test_create_allocation_redirects_to_its_details(admin_client):
     """Creating an allocation answers 303 with the item's Location."""
-    pool = _create_pool(_pool_name())
-    status, headers, body = _create_allocation(
-        pool,
-        {"cores": 8, "memory": 16}
+    pool = _create_pool(admin_client, _pool_name())
+    status, headers, body = raw_admin_request(
+        "POST",
+        f"/admin/pools/compute/{pool}/allocations",
+        {
+            "cores": 8,
+            "memory": 16,
+        },
+        follow_redirects=False,
     )
 
     assert status == 303, f"Expected 303 See Other, got {status}: {body}"
     location = headers.get("Location", "")
-    prefix = f"{ALLOCATIONS_PATH}/"
+    prefix = "/admin/allocations/compute/"
     assert location.startswith(prefix), (
         f"Expected a Location under [{prefix}], got [{location}]"
     )
-    identifier = location[len(prefix):]
-    uuid.UUID(identifier)
+    identifier = uuid.UUID(location[len(prefix):])
 
-    status, _, body = _call(
-        "GET",
-        f"{ALLOCATIONS_PATH}/{identifier}",
-        headers=_admin_auth()
-    )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    payload = json.loads(body)
-    assert payload["uuid"] == identifier
-    assert payload["pool"] == pool
-    assert payload["cores"] == 8
-    assert payload["memory"] == 16
-    assert payload["end"] is None
+    payload = admin_client.compute_allocations.compute_allocation_select(identifier)
+    assert payload.uuid == identifier
+    assert payload.pool == pool
+    assert payload.cores == 8
+    assert payload.memory == 16
+    assert payload.end is None
 
 
-def test_list_contains_the_seeded_allocation():
+def test_list_contains_the_seeded_allocation(admin_client):
     """The default pool has the allocation the startup seed created."""
-    default = _default_pool()
-    status, _, body = _call(
-        "GET",
-        f"{POOLS_PATH}/{default['uuid']}/allocations",
-        headers=_admin_auth()
+    default = _default_pool(admin_client)
+    allocations = admin_client.compute_allocations.compute_pool_allocation_list(
+        default.uuid
     )
-
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    allocations = json.loads(body)
-    seeded = [
-        allocation
-        for allocation in allocations
-        if allocation["start"] == "1970-01-01T00:00:00Z"
-        and allocation["end"] is None
-    ]
-    assert len(seeded) == 1, (
-        f"The default pool should hold exactly one seeded allocation, got {allocations}"
-    )
-    assert seeded[0]["pool"] == default["uuid"]
-    assert seeded[0]["cores"] > 0
-    assert seeded[0]["memory"] > 0
+    seeded = _seeded_allocation(allocations)
+    assert seeded.pool == default.uuid
+    assert seeded.cores > 0
+    assert seeded.memory > 0
 
 
-def test_update_allocation():
+def test_update_allocation(admin_client):
     """A created allocation can be resized, and the new values are stored."""
-    pool = _create_pool(_pool_name())
-    status, headers, body = _create_allocation(
-        pool,
-        {"cores": 8, "memory": 16}
-    )
-    assert status == 303, f"Expected 303 See Other, got {status}: {body}"
-    identifier = headers["Location"][len(ALLOCATIONS_PATH) + 1:]
+    pool = _create_pool(admin_client, _pool_name())
+    created = _create_allocation(admin_client, pool, 8, 16)
+    start = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
-    status, _, body = _call(
-        "POST",
-        f"{ALLOCATIONS_PATH}/{identifier}",
-        body={"cores": 4, "memory": 8, "start": "2026-12-01T00:00:00Z"},
-        headers=_admin_auth()
+    payload = _resize_allocation(
+        admin_client,
+        created.uuid,
+        4,
+        8,
+        start,
+        None,
     )
 
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    payload = json.loads(body)
-    assert payload["cores"] == 4
-    assert payload["memory"] == 8
-    assert payload["start"] == "2026-12-01T00:00:00Z"
+    assert payload.cores == 4
+    assert payload.memory == 8
+    assert payload.start == start
 
 
-def test_delete_allocation():
+def test_delete_allocation(admin_client):
     """Deleting an allocation answers 204, and it is gone."""
-    pool = _create_pool(_pool_name())
-    status, headers, body = _create_allocation(
-        pool,
-        {"cores": 8, "memory": 16}
-    )
-    assert status == 303, f"Expected 303 See Other, got {status}: {body}"
-    identifier = headers["Location"][len(ALLOCATIONS_PATH) + 1:]
+    pool = _create_pool(admin_client, _pool_name())
+    created = _create_allocation(admin_client, pool, 8, 16)
 
-    status, _, body = _call(
-        "DELETE",
-        f"{ALLOCATIONS_PATH}/{identifier}",
-        headers=_admin_auth()
-    )
-    assert status == 204, f"Expected 204 No Content, got {status}: {body}"
+    admin_client.compute_allocations.compute_allocation_delete(created.uuid)
 
-    status, _, body = _call(
-        "GET",
-        f"{ALLOCATIONS_PATH}/{identifier}",
-        headers=_admin_auth()
-    )
-    assert status == 404, f"Expected 404 Not Found, got {status}: {body}"
+    with pytest.raises(NotFoundException):
+        admin_client.compute_allocations.compute_allocation_select(created.uuid)
 
 
-def test_unknown_pool_is_404():
+def test_unknown_pool_is_404(admin_client):
     """A collection request for a pool that does not exist is refused."""
-    status, _, body = _call(
-        "GET",
-        f"{POOLS_PATH}/{uuid.uuid4()}/allocations",
-        headers=_admin_auth()
-    )
-    assert status == 404, f"Expected 404 Not Found, got {status}: {body}"
+    with pytest.raises(NotFoundException):
+        admin_client.compute_allocations.compute_pool_allocation_list(
+            uuid.uuid4()
+        )
 
 
 def test_malformed_pool_uuid_is_400():
     """A collection request for a non-UUID pool identifier is refused."""
-    status, _, body = _call(
+    status, _, body = raw_admin_request(
         "GET",
-        f"{POOLS_PATH}/not-a-uuid/allocations",
-        headers=_admin_auth()
+        "/admin/pools/compute/not-a-uuid/allocations",
     )
     assert status == 400, f"Expected 400 Bad Request, got {status}: {body}"
 
 
-def test_unknown_allocation_is_404():
+def test_unknown_allocation_is_404(admin_client):
     """An item request for an allocation that does not exist is refused."""
-    status, _, body = _call(
-        "GET",
-        f"{ALLOCATIONS_PATH}/{uuid.uuid4()}",
-        headers=_admin_auth()
-    )
-    assert status == 404, f"Expected 404 Not Found, got {status}: {body}"
+    with pytest.raises(NotFoundException):
+        admin_client.compute_allocations.compute_allocation_select(uuid.uuid4())
 
 
 def test_malformed_allocation_uuid_is_400():
     """An item request for a non-UUID allocation identifier is refused."""
-    status, _, body = _call(
+    status, _, body = raw_admin_request(
         "GET",
-        f"{ALLOCATIONS_PATH}/not-a-uuid",
-        headers=_admin_auth()
+        "/admin/allocations/compute/not-a-uuid",
     )
     assert status == 400, f"Expected 400 Bad Request, got {status}: {body}"
 
@@ -405,121 +356,106 @@ def test_malformed_allocation_uuid_is_400():
         "end-before-start",
     ],
 )
-def test_invalid_allocation_is_400(body):
+def test_invalid_allocation_is_400(admin_client, body):
     """An allocation without positive sizes, or with an impossible window, is refused."""
-    pool = _create_pool(_pool_name())
-    status, _, body_text = _create_allocation(pool, body)
+    pool = _create_pool(admin_client, _pool_name())
+    status, _, response = raw_admin_request(
+        "POST",
+        f"/admin/pools/compute/{pool}/allocations",
+        body,
+    )
 
-    assert status == 400, f"Expected 400 Bad Request, got {status}: {body_text}"
+    assert status == 400, f"Expected 400 Bad Request, got {status}: {response}"
 
 
 # ---------------------------------------------------------------------------
 # Authority
 # ---------------------------------------------------------------------------
 
-def test_unauthenticated_request_is_401():
+def test_unauthenticated_request_is_401(anonymous_admin_client):
     """Every allocation verb refuses a request with no credentials."""
-    pool = _default_pool()
+    pool = uuid.uuid4()
     unknown = uuid.uuid4()
-    for method, path in (
-        ("GET", f"{POOLS_PATH}/{pool['uuid']}/allocations"),
-        ("POST", f"{POOLS_PATH}/{pool['uuid']}/allocations"),
-        ("GET", f"{ALLOCATIONS_PATH}/{unknown}"),
-        ("POST", f"{ALLOCATIONS_PATH}/{unknown}"),
-        ("DELETE", f"{ALLOCATIONS_PATH}/{unknown}"),
-    ):
-        body = {"cores": 1, "memory": 1} if method == "POST" else None
-        status, _, response = _call(method, path, body=body)
-        assert status == 401, (
-            f"{method} {path} without credentials returned {status}: {response}"
-        )
+    calls = [
+        lambda: anonymous_admin_client.compute_allocations.compute_pool_allocation_list(pool),
+        lambda: anonymous_admin_client.compute_allocations.compute_pool_allocation_create(
+            pool,
+            CecropsComputeAllocationCreate(cores=1, memory=1),
+        ),
+        lambda: anonymous_admin_client.compute_allocations.compute_allocation_select(unknown),
+        lambda: anonymous_admin_client.compute_allocations.compute_allocation_update(
+            unknown,
+            CecropsComputeAllocationUpdate(
+                kind="uri:compute-allocation-update",
+                cores=1,
+                memory=1,
+            ),
+        ),
+        lambda: anonymous_admin_client.compute_allocations.compute_allocation_delete(unknown),
+    ]
+    for call in calls:
+        with pytest.raises(UnauthorizedException):
+            call()
 
 
-def test_local_identity_is_403(alice_creds):
+def test_local_identity_is_403(alice_admin_client):
     """Every allocation verb refuses a local identity that is not the admin."""
-    headers = _auth_header(alice_creds["username"], alice_creds["password"])
-    pool = _default_pool()
+    pool = uuid.uuid4()
     unknown = uuid.uuid4()
-    for method, path in (
-        ("GET", f"{POOLS_PATH}/{pool['uuid']}/allocations"),
-        ("POST", f"{POOLS_PATH}/{pool['uuid']}/allocations"),
-        ("GET", f"{ALLOCATIONS_PATH}/{unknown}"),
-        ("POST", f"{ALLOCATIONS_PATH}/{unknown}"),
-        ("DELETE", f"{ALLOCATIONS_PATH}/{unknown}"),
-    ):
-        body = {"cores": 1, "memory": 1} if method == "POST" else None
-        status, _, response = _call(method, path, body=body, headers=headers)
-        assert status == 403, (
-            f"{method} {path} as a local identity returned {status}: {response}"
-        )
+    calls = [
+        lambda: alice_admin_client.compute_allocations.compute_pool_allocation_list(pool),
+        lambda: alice_admin_client.compute_allocations.compute_pool_allocation_create(
+            pool,
+            CecropsComputeAllocationCreate(cores=1, memory=1),
+        ),
+        lambda: alice_admin_client.compute_allocations.compute_allocation_select(unknown),
+        lambda: alice_admin_client.compute_allocations.compute_allocation_update(
+            unknown,
+            CecropsComputeAllocationUpdate(
+                kind="uri:compute-allocation-update",
+                cores=1,
+                memory=1,
+            ),
+        ),
+        lambda: alice_admin_client.compute_allocations.compute_allocation_delete(unknown),
+    ]
+    for call in calls:
+        with pytest.raises(ForbiddenException):
+            call()
 
 
 # ---------------------------------------------------------------------------
 # Supply and over-commit
 # ---------------------------------------------------------------------------
 
-def test_supply_comes_from_the_default_allocation(client, clean_broker):
+def test_supply_comes_from_the_default_allocation(client, admin_client, clean_broker):
     """Shrinking the default allocation removes offers, and restoring it brings them back."""
-    default = _default_pool()
-    status, _, body = _call(
-        "GET",
-        f"{POOLS_PATH}/{default['uuid']}/allocations",
-        headers=_admin_auth()
+    default = _default_pool(admin_client)
+    allocations = admin_client.compute_allocations.compute_pool_allocation_list(
+        default.uuid
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    allocations = json.loads(body)
-    seeded = [
-        allocation
-        for allocation in allocations
-        if allocation["start"] == "1970-01-01T00:00:00Z"
-        and allocation["end"] is None
-    ]
-    assert len(seeded) == 1, (
-        f"The default pool should hold exactly one seeded allocation, got {allocations}"
-    )
-    allocation = seeded[0]
+    allocation = _seeded_allocation(allocations)
     others = [
         candidate
         for candidate in allocations
-        if candidate["uuid"] != allocation["uuid"]
+        if candidate.uuid != allocation.uuid
     ]
 
-    # Keep the seeded allocation as the only supply, so the request cannot be
-    # met by an allocation another test left behind.
     removed = []
     for other in others:
-        status, _, response = _call(
-            "DELETE",
-            f"{ALLOCATIONS_PATH}/{other['uuid']}",
-            headers=_admin_auth()
-        )
-        assert status == 204, f"Expected 204 No Content, got {status}: {response}"
+        admin_client.compute_allocations.compute_allocation_delete(other.uuid)
         removed.append(other)
 
-    seed = {
-        "cores": allocation["cores"],
-        "memory": allocation["memory"],
-        "start": allocation["start"],
-        "end": allocation["end"],
-    }
-
-    def _resize(cores: int, memory: int):
-        status, _, response = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body={
-                "cores": cores,
-                "memory": memory,
-                "start": seed["start"],
-                "end": seed["end"],
-            },
-            headers=_admin_auth()
-        )
-        assert status == 200, f"Expected 200 OK, got {status}: {response}"
-
-    offer_uuid = None
+    response = None
     try:
-        _resize(1, 1)
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            1,
+            1,
+            allocation.start,
+            allocation.end,
+        )
         response = client.submit_execution(
             _request_with_compute("alloc-small", 4, 4),
             follow_redirect=True,
@@ -529,7 +465,14 @@ def test_supply_comes_from_the_default_allocation(client, clean_broker):
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
 
-        _resize(256, 256)
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            256,
+            256,
+            allocation.start,
+            allocation.end,
+        )
         response = client.submit_execution(
             _request_with_compute("alloc-restored", 4, 4),
             follow_redirect=True,
@@ -538,79 +481,68 @@ def test_supply_comes_from_the_default_allocation(client, clean_broker):
             "The restored allocation must supply offers again. "
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
-        offer_uuid = _first_offer_uuid(response)
     finally:
-        _reject_offers(client, response)
-        _resize(seed["cores"], seed["memory"])
+        if response is not None:
+            _reject_offers(client, response)
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            allocation.cores,
+            allocation.memory,
+            allocation.start,
+            allocation.end,
+        )
         for other in removed:
-            status, _, response = _create_allocation(
-                default["uuid"],
-                {
-                    "cores": other["cores"],
-                    "memory": other["memory"],
-                    "start": other["start"],
-                    "end": other["end"],
-                }
+            _create_allocation(
+                admin_client,
+                default.uuid,
+                other.cores,
+                other.memory,
+                other.start,
+                other.end,
             )
-            assert status == 303, f"Failed to restore an allocation: {status}: {response}"
 
 
-def test_future_and_ended_allocations_do_not_supply_the_current_block(client, clean_broker):
+def test_future_and_ended_allocations_do_not_supply_the_current_block(
+    client,
+    admin_client,
+    clean_broker,
+):
     """An allocation that has not started, or has ended, does not add supply now."""
-    default = _default_pool()
-    status, _, body = _call(
-        "GET",
-        f"{POOLS_PATH}/{default['uuid']}/allocations",
-        headers=_admin_auth()
+    default = _default_pool(admin_client)
+    allocation = _seeded_allocation(
+        admin_client.compute_allocations.compute_pool_allocation_list(default.uuid)
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    allocations = json.loads(body)
-    seeded = [
-        candidate
-        for candidate in allocations
-        if candidate["start"] == "1970-01-01T00:00:00Z"
-        and candidate["end"] is None
-    ]
-    assert len(seeded) == 1, (
-        f"The default pool should hold exactly one seeded allocation, got {allocations}"
-    )
-    allocation = seeded[0]
-    seed = {
-        "cores": allocation["cores"],
-        "memory": allocation["memory"],
-        "start": allocation["start"],
-        "end": allocation["end"],
-    }
 
     now = datetime.now(timezone.utc)
-    tomorrow = (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    yesterday = (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tomorrow = now + timedelta(days=1)
+    yesterday = now - timedelta(days=1)
 
     created = []
-    offer_uuid = None
+    response = None
     try:
-        # Remove the seeded allocation's supply so only the new windows could
-        # make the request fit.
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body={
-                "cores": 1,
-                "memory": 1,
-                "start": seed["start"],
-                "end": seed["end"],
-            },
-            headers=_admin_auth()
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            1,
+            1,
+            allocation.start,
+            allocation.end,
         )
-        assert status == 200, f"Expected 200 OK, got {status}: {body}"
 
-        for body in (
-            {"cores": 256, "memory": 256, "start": tomorrow, "end": None},
-            {"cores": 256, "memory": 256, "start": seed["start"], "end": yesterday},
+        for start, end in (
+            (tomorrow, None),
+            (allocation.start, yesterday),
         ):
-            status, headers, response = _create_allocation(default["uuid"], body)
-            assert status == 303, f"Expected 303 See Other, got {status}: {response}"
-            created.append(headers["Location"][len(ALLOCATIONS_PATH) + 1:])
+            allocation_created = _create_allocation(
+                admin_client,
+                default.uuid,
+                256,
+                256,
+                start,
+                end,
+            )
+            created.append(allocation_created)
 
         response = client.submit_execution(
             _request_with_compute("alloc-window", 4, 4),
@@ -621,18 +553,14 @@ def test_future_and_ended_allocations_do_not_supply_the_current_block(client, cl
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
 
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body={
-                "cores": 256,
-                "memory": 256,
-                "start": seed["start"],
-                "end": seed["end"],
-            },
-            headers=_admin_auth()
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            256,
+            256,
+            allocation.start,
+            allocation.end,
         )
-        assert status == 200, f"Expected 200 OK, got {status}: {body}"
         response = client.submit_execution(
             _request_with_compute("alloc-window-restored", 4, 4),
             follow_redirect=True,
@@ -641,36 +569,29 @@ def test_future_and_ended_allocations_do_not_supply_the_current_block(client, cl
             "The restored allocation must supply offers again. "
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
-        offer_uuid = _first_offer_uuid(response)
     finally:
-        _reject_offers(client, response)
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body=seed,
-            headers=_admin_auth()
+        if response is not None:
+            _reject_offers(client, response)
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            allocation.cores,
+            allocation.memory,
+            allocation.start,
+            allocation.end,
         )
-        assert status == 200, f"Failed to restore the allocation: {status}: {body}"
-        for identifier in created:
-            status, _, body = _call(
-                "DELETE",
-                f"{ALLOCATIONS_PATH}/{identifier}",
-                headers=_admin_auth()
+        for created_allocation in created:
+            admin_client.compute_allocations.compute_allocation_delete(
+                created_allocation.uuid
             )
-            assert status == 204, f"Failed to remove a test allocation: {status}: {body}"
 
 
-def test_delete_below_a_live_reservation_is_409(client, clean_broker):
+def test_delete_below_a_live_reservation_is_409(client, admin_client, clean_broker):
     """A delete that would leave a live reservation uncovered is refused."""
-    pool = _create_pool(_pool_name())
-    status, headers, body = _create_allocation(
-        pool,
-        {"cores": 8, "memory": 8}
-    )
-    assert status == 303, f"Expected 303 See Other, got {status}: {body}"
-    identifier = headers["Location"][len(ALLOCATIONS_PATH) + 1:]
+    pool = _create_pool(admin_client, _pool_name())
+    allocation = _create_allocation(admin_client, pool, 8, 8)
 
-    offer_uuid = None
+    response = None
     try:
         response = client.submit_execution(
             _request_with_compute("alloc-delete-overcommit", 4, 4),
@@ -682,91 +603,54 @@ def test_delete_below_a_live_reservation_is_409(client, clean_broker):
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
 
-        status, _, body = _call(
-            "DELETE",
-            f"{ALLOCATIONS_PATH}/{identifier}",
-            headers=_admin_auth()
+        with pytest.raises(ConflictException):
+            admin_client.compute_allocations.compute_allocation_delete(
+                allocation.uuid
+            )
+        retained = admin_client.compute_allocations.compute_allocation_select(
+            allocation.uuid
         )
-        assert status == 409, f"Expected 409 Conflict, got {status}: {body}"
-        status, _, body = _call(
-            "GET",
-            f"{ALLOCATIONS_PATH}/{identifier}",
-            headers=_admin_auth()
-        )
-        assert status == 200, f"The refused allocation should remain: {status}: {body}"
-        assert json.loads(body)["cores"] == 8, (
-            f"The refused allocation changed: {body}"
-        )
+        assert retained.cores == 8, f"The refused allocation changed: {retained}"
     finally:
-        _reject_offers(client, response)
+        if response is not None:
+            _reject_offers(client, response)
         deadline = time.time() + 10
         while True:
-            status, _, body = _call(
-                "DELETE",
-                f"{ALLOCATIONS_PATH}/{identifier}",
-                headers=_admin_auth()
-            )
-            if status == 204:
+            try:
+                admin_client.compute_allocations.compute_allocation_delete(
+                    allocation.uuid
+                )
                 break
-            if time.time() > deadline:
-                assert False, f"Failed to delete the test allocation: {status}: {body}"
-            time.sleep(0.5)
+            except ConflictException:
+                if time.time() > deadline:
+                    raise AssertionError("Failed to delete the test allocation")
+                time.sleep(0.5)
 
 
-def test_shrinking_below_a_live_reservation_is_409(client, clean_broker):
+def test_shrinking_below_a_live_reservation_is_409(client, admin_client, clean_broker):
     """An update that would leave a live reservation uncovered is refused."""
-    default = _default_pool()
-    status, _, body = _call(
-        "GET",
-        f"{POOLS_PATH}/{default['uuid']}/allocations",
-        headers=_admin_auth()
+    default = _default_pool(admin_client)
+    allocations = admin_client.compute_allocations.compute_pool_allocation_list(
+        default.uuid
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    allocations = json.loads(body)
-    seeded = [
-        candidate
-        for candidate in allocations
-        if candidate["start"] == "1970-01-01T00:00:00Z"
-        and candidate["end"] is None
-    ]
-    assert len(seeded) == 1, (
-        f"The default pool should hold exactly one seeded allocation, got {allocations}"
-    )
-    allocation = seeded[0]
+    allocation = _seeded_allocation(allocations)
     removed = []
     for other in allocations:
-        if other["uuid"] == allocation["uuid"]:
+        if other.uuid == allocation.uuid:
             continue
-        status, _, response = _call(
-            "DELETE",
-            f"{ALLOCATIONS_PATH}/{other['uuid']}",
-            headers=_admin_auth()
-        )
-        assert status == 204, f"Expected 204 No Content, got {status}: {response}"
+        admin_client.compute_allocations.compute_allocation_delete(other.uuid)
         removed.append(other)
 
-    seed = {
-        "cores": allocation["cores"],
-        "memory": allocation["memory"],
-        "start": allocation["start"],
-        "end": allocation["end"],
-    }
-
-    offer_uuid = None
+    response = None
     try:
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body={
-                "cores": 256,
-                "memory": 256,
-                "start": seed["start"],
-                "end": seed["end"],
-            },
-            headers=_admin_auth()
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            256,
+            256,
+            allocation.start,
+            allocation.end,
         )
-        assert status == 200, f"Expected 200 OK, got {status}: {body}"
-
         response = client.submit_execution(
             _request_with_compute("alloc-overcommit", 4, 4),
             follow_redirect=True,
@@ -777,44 +661,36 @@ def test_shrinking_below_a_live_reservation_is_409(client, clean_broker):
             f"Messages: {response.meta.messages if response.meta else 'none'}"
         )
 
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body={
-                "cores": 1,
-                "memory": 1,
-                "start": seed["start"],
-                "end": seed["end"],
-            },
-            headers=_admin_auth()
-        )
-        assert status == 409, f"Expected 409 Conflict, got {status}: {body}"
-        status, _, body = _call(
-            "GET",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            headers=_admin_auth()
-        )
-        assert status == 200, f"The refused allocation should remain: {status}: {body}"
-        assert json.loads(body)["cores"] == 256, (
-            f"The refused allocation changed: {body}"
-        )
-    finally:
-        _reject_offers(client, response)
-        status, _, body = _call(
-            "POST",
-            f"{ALLOCATIONS_PATH}/{allocation['uuid']}",
-            body=seed,
-            headers=_admin_auth()
-        )
-        assert status == 200, f"Failed to restore the allocation: {status}: {body}"
-        for other in removed:
-            status, _, response = _create_allocation(
-                default["uuid"],
-                {
-                    "cores": other["cores"],
-                    "memory": other["memory"],
-                    "start": other["start"],
-                    "end": other["end"],
-                }
+        with pytest.raises(ConflictException):
+            _resize_allocation(
+                admin_client,
+                allocation.uuid,
+                1,
+                1,
+                allocation.start,
+                allocation.end,
             )
-            assert status == 303, f"Failed to restore an allocation: {status}: {response}"
+        retained = admin_client.compute_allocations.compute_allocation_select(
+            allocation.uuid
+        )
+        assert retained.cores == 256, f"The refused allocation changed: {retained}"
+    finally:
+        if response is not None:
+            _reject_offers(client, response)
+        _resize_allocation(
+            admin_client,
+            allocation.uuid,
+            allocation.cores,
+            allocation.memory,
+            allocation.start,
+            allocation.end,
+        )
+        for other in removed:
+            _create_allocation(
+                admin_client,
+                default.uuid,
+                other.cores,
+                other.memory,
+                other.start,
+                other.end,
+            )

@@ -38,6 +38,16 @@
 #       "value": 7,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 47,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -52,16 +62,15 @@ They disable the seeded default pool so the routing is unambiguous, and
 disable every pool they create before they finish.
 """
 
-import base64
-import json
-import urllib.error
-import urllib.request
 import uuid
 
-import pytest
-
-from calycopis_conftest import (
-    admin_credentials,
+from calycopis_cecrops_client.models import (
+    CecropsComputeAllocationCreate,
+    CecropsComputeMemoryCeilingPolicyCreate,
+    CecropsComputeMemoryFloorPolicyCreate,
+    CecropsComputePoolCreate,
+    CecropsComputePoolUpdate,
+    CecropsComputePolicyCreate,
 )
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
@@ -79,130 +88,59 @@ from calycopis_openapi_client.wrappers import (
     SimpleComputeResource,
 )
 
-POOLS_PATH = "/admin/pools/compute"
-ALLOCATIONS_PATH = "/admin/allocations/compute"
-POLICIES_PATH = "/admin/policies/compute"
-
 CANTLIEI_IMAGE = "ghcr.io/zarquan/heliophorus-cantliei:sha-831ee57"
 CANTLIEI_DIGEST = "sha256:6e495692cc6f1cae2023f261f433d4691aa70b19416730f8301e45fbb74bc526"
 
-BROKER_URL = None
 
-
-@pytest.fixture(autouse=True)
-def _use_broker_url(broker_url):
-    """Make the broker URL available to the raw HTTP helpers."""
-    global BROKER_URL
-    BROKER_URL = broker_url
-
-
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Keep a 303 visible instead of following it to the new resource."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-_OPENER = urllib.request.build_opener(_NoRedirect)
-
-
-def _admin_auth() -> dict:
-    """The basic-auth header for the broker admin."""
-    username, password = admin_credentials()
-    credentials = base64.b64encode(
-        f"{username}:{password}".encode("utf-8")
-    ).decode("utf-8")
-    return {"Authorization": f"Basic {credentials}"}
-
-
-def _call(method: str, path: str, body=None, headers=None):
-    """Make a request and return (status, headers, body text).
-
-    HTTP errors are returned rather than raised, because the status codes are
-    what these tests assert. Redirects are not followed.
-    """
-    data = None
-    if body is not None:
-        data = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(
-        BROKER_URL + path,
-        data=data,
-        method=method,
-    )
-    request.add_header("Accept", "application/json")
-    if data is not None:
-        request.add_header("Content-Type", "application/json")
-    for name, value in (headers or {}).items():
-        request.add_header(name, value)
-    try:
-        with _OPENER.open(request, timeout=10) as response:
-            return response.status, dict(response.headers), response.read().decode("utf-8")
-    except urllib.error.HTTPError as error:
-        return error.code, dict(error.headers), error.read().decode("utf-8")
-
-
-def _default_pool() -> dict:
+def _default_pool(admin_client):
     """The default pool, which the startup seed creates."""
-    status, _, body = _call("GET", POOLS_PATH, headers=_admin_auth())
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    for pool in json.loads(body):
-        if pool["name"] == "default":
+    for pool in admin_client.compute_pools.compute_pool_list():
+        if pool.name == "default":
             return pool
     raise AssertionError("The seeded default pool is missing from the pool list")
 
 
-def _create_pool(name: str, priority: int) -> str:
+def _create_pool(admin_client, name, priority):
     """Create an enabled pool at the given priority and return its identifier."""
-    status, _, body = _call(
-        "POST",
-        POOLS_PATH,
-        body={"name": name, "description": "A pool for policy routing tests."},
-        headers=_admin_auth(),
+    pool = admin_client.compute_pools.compute_pool_create(
+        CecropsComputePoolCreate(
+            name=name,
+            description="A pool for policy routing tests.",
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    identifier = json.loads(body)["uuid"]
-
-    status, _, body = _call(
-        "POST",
-        f"{POOLS_PATH}/{identifier}",
-        body={"priority": priority, "enabled": True},
-        headers=_admin_auth(),
-    )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
-    return identifier
+    _set_pool(admin_client, str(pool.uuid), priority, True)
+    return str(pool.uuid)
 
 
-def _create_allocation(pool_uuid: str, cores: int, memory: int) -> None:
+def _create_allocation(admin_client, pool_uuid, cores, memory):
     """Create an unbounded allocation for a pool."""
-    status, _, body = _call(
-        "POST",
-        f"{POOLS_PATH}/{pool_uuid}/allocations",
-        body={"cores": cores, "memory": memory},
-        headers=_admin_auth(),
+    admin_client.create_compute_allocation(
+        pool_uuid,
+        CecropsComputeAllocationCreate(
+            cores=cores,
+            memory=memory,
+        ),
     )
-    assert status == 303, f"Expected 303 See Other, got {status}: {body}"
 
 
-def _create_policy(pool_uuid: str, body: dict) -> None:
+def _create_policy(admin_client, pool_uuid, policy: CecropsComputePolicyCreate):
     """Create a policy for a pool."""
-    status, _, response = _call(
-        "POST",
-        f"{POOLS_PATH}/{pool_uuid}/policies",
-        body=body,
-        headers=_admin_auth(),
+    admin_client.compute_policies.compute_pool_policy_create(
+        pool_uuid,
+        policy,
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {response}"
 
 
-def _set_pool(pool_uuid: str, priority: int, enabled: bool) -> None:
+def _set_pool(admin_client, pool_uuid, priority, enabled):
     """Set a pool's priority and enabled flag."""
-    status, _, body = _call(
-        "POST",
-        f"{POOLS_PATH}/{pool_uuid}",
-        body={"priority": priority, "enabled": enabled},
-        headers=_admin_auth(),
+    admin_client.compute_pools.compute_pool_update(
+        pool_uuid,
+        CecropsComputePoolUpdate(
+            kind="uri:compute-pool-update",
+            priority=priority,
+            enabled=enabled,
+        ),
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
 
 
 def _request(memory: int) -> IvoaExecutionRequest:
@@ -259,27 +197,38 @@ def _offer_pools(response: IvoaOfferSetResponse, database) -> list:
 def test_memory_floor_and_ceiling_route_to_the_right_pool(
     client,
     database,
+    admin_client,
     clean_broker,
 ):
     """A floor sends large requests to one pool and a ceiling small ones to another."""
-    default = _default_pool()
+    default = _default_pool(admin_client)
     high_pool = None
     low_pool = None
     try:
-        _set_pool(default["uuid"], default["priority"], False)
+        _set_pool(admin_client, str(default.uuid), default.priority, False)
 
-        high_pool = _create_pool("policy-high-" + uuid.uuid4().hex, 1)
-        _create_allocation(high_pool, 64, 16)
+        high_pool = _create_pool(admin_client, "policy-high-" + uuid.uuid4().hex, 1)
+        _create_allocation(admin_client, high_pool, 64, 16)
         _create_policy(
+            admin_client,
             high_pool,
-            {"kind": "memory-floor", "name": "floor-8", "minimumMemory": 8},
+            CecropsComputeMemoryFloorPolicyCreate(
+                kind="memory-floor",
+                name="floor-8",
+                minimum_memory=8,
+            ),
         )
 
-        low_pool = _create_pool("policy-low-" + uuid.uuid4().hex, 2)
-        _create_allocation(low_pool, 64, 4)
+        low_pool = _create_pool(admin_client, "policy-low-" + uuid.uuid4().hex, 2)
+        _create_allocation(admin_client, low_pool, 64, 4)
         _create_policy(
+            admin_client,
             low_pool,
-            {"kind": "memory-ceiling", "name": "ceiling-4", "maximumMemory": 4},
+            CecropsComputeMemoryCeilingPolicyCreate(
+                kind="memory-ceiling",
+                name="ceiling-4",
+                maximum_memory=4,
+            ),
         )
 
         large = _submit(client, 8)
@@ -312,29 +261,30 @@ def test_memory_floor_and_ceiling_route_to_the_right_pool(
             for message in messages
         ), f"A policy reason should be recorded, got {messages}"
     finally:
-        _set_pool(default["uuid"], default["priority"], True)
+        _set_pool(admin_client, str(default.uuid), default.priority, True)
         if high_pool is not None:
-            _set_pool(high_pool, 1, False)
+            _set_pool(admin_client, high_pool, 1, False)
         if low_pool is not None:
-            _set_pool(low_pool, 2, False)
+            _set_pool(admin_client, low_pool, 2, False)
 
 
 def test_priority_puts_the_lower_value_first(
     client,
     database,
+    admin_client,
     clean_broker,
 ):
     """Two permissive pools bid, and the lower priority number comes first."""
-    default = _default_pool()
+    default = _default_pool(admin_client)
     first_pool = None
     second_pool = None
     try:
-        _set_pool(default["uuid"], default["priority"], False)
+        _set_pool(admin_client, str(default.uuid), default.priority, False)
 
-        first_pool = _create_pool("policy-first-" + uuid.uuid4().hex, 1)
-        _create_allocation(first_pool, 64, 16)
-        second_pool = _create_pool("policy-second-" + uuid.uuid4().hex, 2)
-        _create_allocation(second_pool, 64, 16)
+        first_pool = _create_pool(admin_client, "policy-first-" + uuid.uuid4().hex, 1)
+        _create_allocation(admin_client, first_pool, 64, 16)
+        second_pool = _create_pool(admin_client, "policy-second-" + uuid.uuid4().hex, 2)
+        _create_allocation(admin_client, second_pool, 64, 16)
 
         response = _submit(client, 2)
         _reject_offers(client, response)
@@ -346,8 +296,8 @@ def test_priority_puts_the_lower_value_first(
             f"[{first_pool}], got [{first}]"
         )
     finally:
-        _set_pool(default["uuid"], default["priority"], True)
+        _set_pool(admin_client, str(default.uuid), default.priority, True)
         if first_pool is not None:
-            _set_pool(first_pool, 1, False)
+            _set_pool(admin_client, first_pool, 1, False)
         if second_pool is not None:
-            _set_pool(second_pool, 2, False)
+            _set_pool(admin_client, second_pool, 2, False)

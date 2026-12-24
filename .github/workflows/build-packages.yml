@@ -28,6 +28,16 @@
 #       "value": 10,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -87,6 +97,9 @@ jobs:
             echo "CALYCOPIS_OPENAPI_SCHEMA_VERSION [${{env.CALYCOPIS_OPENAPI_SCHEMA_VERSION}}]"
             echo "CALYCOPIS_OPENAPI_SPRING_VERSION [${{env.CALYCOPIS_OPENAPI_SPRING_VERSION}}]"
             echo "CALYCOPIS_OPENAPI_PYTHON_VERSION [${{env.CALYCOPIS_OPENAPI_PYTHON_VERSION}}]"
+            echo "CALYCOPIS_CECROPS_SCHEMA_VERSION [${{env.CALYCOPIS_CECROPS_SCHEMA_VERSION}}]"
+            echo "CALYCOPIS_CECROPS_SPRING_VERSION [${{env.CALYCOPIS_CECROPS_SPRING_VERSION}}]"
+            echo "CALYCOPIS_CECROPS_PYTHON_VERSION [${{env.CALYCOPIS_CECROPS_PYTHON_VERSION}}]"
 
       - name: Install Podman with socket service
         uses: redhat-actions/podman-install@v1
@@ -150,6 +163,9 @@ jobs:
           CALYCOPIS_OPENAPI_SCHEMA_VERSION: ${{env.CALYCOPIS_OPENAPI_SCHEMA_VERSION}}
           CALYCOPIS_OPENAPI_SPRING_VERSION: ${{env.CALYCOPIS_OPENAPI_SPRING_VERSION}}
           CALYCOPIS_OPENAPI_PYTHON_VERSION: ${{env.CALYCOPIS_OPENAPI_PYTHON_VERSION}}
+          CALYCOPIS_CECROPS_SCHEMA_VERSION: ${{env.CALYCOPIS_CECROPS_SCHEMA_VERSION}}
+          CALYCOPIS_CECROPS_SPRING_VERSION: ${{env.CALYCOPIS_CECROPS_SPRING_VERSION}}
+          CALYCOPIS_CECROPS_PYTHON_VERSION: ${{env.CALYCOPIS_CECROPS_PYTHON_VERSION}}
 
       - name: List the images in Podman
         id: list-podman--images
@@ -173,6 +189,9 @@ jobs:
           CALYCOPIS_OPENAPI_SCHEMA_VERSION: ${{env.CALYCOPIS_OPENAPI_SCHEMA_VERSION}}
           CALYCOPIS_OPENAPI_SPRING_VERSION: ${{env.CALYCOPIS_OPENAPI_SPRING_VERSION}}
           CALYCOPIS_OPENAPI_PYTHON_VERSION: ${{env.CALYCOPIS_OPENAPI_PYTHON_VERSION}}
+          CALYCOPIS_CECROPS_SCHEMA_VERSION: ${{env.CALYCOPIS_CECROPS_SCHEMA_VERSION}}
+          CALYCOPIS_CECROPS_SPRING_VERSION: ${{env.CALYCOPIS_CECROPS_SPRING_VERSION}}
+          CALYCOPIS_CECROPS_PYTHON_VERSION: ${{env.CALYCOPIS_CECROPS_PYTHON_VERSION}}
 
       - name: Upload the JAR as a GitHub artifact
         uses: actions/upload-artifact@v7

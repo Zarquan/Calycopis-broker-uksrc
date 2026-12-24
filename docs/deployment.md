@@ -248,6 +248,16 @@
         "value": 15,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 2,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -419,6 +429,10 @@ ISOBEON_CODE="${ISOBEON_HOME:?}/github-zrq"
 TREBULA_REPO='git@github.com:Zarquan/Calycopis-openapi-uksrc.git'
 TREBULA_HOME="${CALYCOPIS_ROOT}/Calycopis-openapi"
 TREBULA_CODE="${TREBULA_HOME:?}/Calycopis-openapi-uksrc-zrq"
+
+CECROPS_REPO='git@github.com:Zarquan/Calycopis-cecrops.git'
+CECROPS_HOME="${CALYCOPIS_ROOT}/Calycopis-cecrops"
+CECROPS_CODE="${CECROPS_HOME:?}/Calycopis-cecrops"
 ```
 
 The copy in the repository mirrors that file inside a container, giving the
@@ -798,30 +812,40 @@ live reservations block by block. A change that would leave a reservation
 uncovered is refused with `409`.
 
 Pools, allocations and policies are managed through the admin endpoints, which
-require the `ADMIN` authority from `admin.yaml`:
+require the `ADMIN` authority from `admin.yaml`. The admin contract is defined
+in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops) project
+and served through the generated Spring `AdminApi`. Updates use a
+`CecropsUpdate` command and must carry its `kind` (for example
+`uri:compute-pool-update`).
 
 ```bash
 POST   /admin/pools/compute                           # create, body {"name": ..., "description": ...}
 GET    /admin/pools/compute                           # list, with priority and enabled
 GET    /admin/pools/compute/{uuid}                    # select one
-POST   /admin/pools/compute/{uuid}                    # update, body {"priority": ..., "enabled": ...}
+POST   /admin/pools/compute/{uuid}                    # update, body {"kind": "uri:compute-pool-update", "priority": ..., "enabled": ...}
 GET    /admin/pools/compute/{pool-uuid}/allocations   # list a pool's allocations
 POST   /admin/pools/compute/{pool-uuid}/allocations   # create, body {"cores": ..., "memory": ..., "start": ..., "end": ...}
 GET    /admin/allocations/compute/{uuid}              # select one allocation
-POST   /admin/allocations/compute/{uuid}              # update one allocation
+POST   /admin/allocations/compute/{uuid}              # update, body {"kind": "uri:compute-allocation-update", "cores": ..., "memory": ..., ...}
 DELETE /admin/allocations/compute/{uuid}              # delete one allocation
 GET    /admin/pools/compute/{pool-uuid}/policies      # list a pool's policies
-POST   /admin/pools/compute/{pool-uuid}/policies      # create, body {"kind": ..., "name": ..., ...}
+POST   /admin/pools/compute/{pool-uuid}/policies      # create, body {"kind": "memory-floor", "name": ..., ...}
 GET    /admin/policies/compute/{uuid}                 # select one policy
-POST   /admin/policies/compute/{uuid}                 # update one policy
+POST   /admin/policies/compute/{uuid}                 # update, body {"kind": "uri:compute-memory-floor-policy-update", "name": ..., ...}
 DELETE /admin/policies/compute/{uuid}                 # delete one policy
 ```
 
-A pool creation answers `201` with a `Location` and the pool; an allocation or
-policy creation answers `303` or `201` with a `Location` pointing at the new
-resource. A second pool or policy with a name already in use is refused with
-`409`, an invalid name, priority, allocation size or policy with `400`, and an
-unknown identifier with `404`.
+A pool, policy or identity creation answers `201` with a `Location` where the
+resource has an item path. Allocation creation answers `303` with a `Location`
+pointing at the new allocation. A second pool or policy with a name already in
+use is refused with `409`, an invalid name, priority, allocation size or policy
+with `400`, and an unknown identifier with `404`. The storage class accepts only
+the schema values `VOLUME` and `BIND`; an omitted class defaults to `VOLUME`.
+The generated allocation-create mapping advertises only
+`application/problem+json`, so a raw client creating an allocation should send
+that `Accept` header; the generated Python client does. A plain
+`application/json` Accept is refused by the generated mapping. The Python tests
+use the generated `calycopis_cecrops_client` for these endpoints.
 
 **Pool and allocation identifiers do not survive a restart.** The broker
 recreates its schema at every start (`spring.jpa.hibernate.ddl-auto: create`),
