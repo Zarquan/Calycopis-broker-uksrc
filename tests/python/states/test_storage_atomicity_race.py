@@ -38,6 +38,16 @@
 #       "value": 8,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 26,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -62,10 +72,16 @@ import json
 import uuid
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 import pytest
 
-from calycopis_conftest import CALYCOPIS_URL, admin_request
+from calycopis_cecrops_client.models import (
+    CecropsStorageAllocationCreate,
+    CecropsStoragePoolCreate,
+    CecropsStoragePoolUpdate,
+)
+from calycopis_conftest import CALYCOPIS_URL
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -75,13 +91,11 @@ from calycopis_openapi_client.models import (
     IvoaRequestedScheduleItem,
     IvoaSimpleComputeCores,
     IvoaSimpleComputeMemory,
-    IvoaSimpleStorageSize,
 )
 from calycopis_openapi_client.wrappers import (
     DockerContainer,
     SimpleComputeResource,
     SimpleDataResource,
-    SimpleStorageResource,
 )
 
 
@@ -114,37 +128,32 @@ def race_delay():
     return delay
 
 
-def _create_pool(name, storage_class):
-    status, body = admin_request(
-        "POST",
-        "/admin/pools/storage",
-        {
-            "name": name,
-            "description": "A one-GiB storage race pool.",
-            "storageClass": storage_class,
-        },
+def _create_pool(admin_client, name, storage_class):
+    pool = admin_client.storage_pools.storage_pool_create(
+        CecropsStoragePoolCreate(
+            name=name,
+            description="A one-GiB storage race pool.",
+            storage_class=storage_class,
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    pool = json.loads(body)["uuid"]
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{pool}/allocations",
-        {
-            "size": 1,
-            "start": "1970-01-01T00:00:00Z",
-        },
+    admin_client.create_storage_allocation(
+        pool.uuid,
+        CecropsStorageAllocationCreate(
+            size=1,
+            start=datetime(1970, 1, 1, tzinfo=timezone.utc),
+        ),
     )
-    assert status in (200, 303), f"Expected 200 or 303, got {status}: {body}"
-    return pool
+    return pool.uuid
 
 
-def _set_enabled(pool_uuid, enabled):
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{pool_uuid}",
-        {"enabled": enabled},
+def _set_enabled(admin_client, pool_uuid, enabled):
+    admin_client.storage_pools.storage_pool_update(
+        pool_uuid,
+        CecropsStoragePoolUpdate(
+            kind="uri:storage-pool-update",
+            enabled=enabled,
+        ),
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
 
 
 def _make_request(name, storage_classes):
@@ -216,31 +225,31 @@ def _submit_pair(client, storage_classes, tag):
 
 
 @pytest.fixture
-def race_pools():
+def race_pools(admin_client):
     volume_default = None
     bind_default = None
     volume_pool = None
     bind_pool = None
     try:
-        status, body = admin_request("GET", "/admin/pools/storage")
-        assert status == 200, f"Expected 200 OK, got {status}: {body}"
-        for pool in json.loads(body):
-            if pool["name"] == "default-volume":
-                volume_default = pool["uuid"]
-            if pool["name"] == "default-bind":
-                bind_default = pool["uuid"]
+        for pool in admin_client.storage_pools.storage_pool_list():
+            if pool.name == "default-volume":
+                volume_default = pool.uuid
+            if pool.name == "default-bind":
+                bind_default = pool.uuid
         assert volume_default is not None and bind_default is not None
 
         volume_pool = _create_pool(
+            admin_client,
             "storage-race-volume-" + uuid.uuid4().hex[:8],
             "VOLUME",
         )
         bind_pool = _create_pool(
+            admin_client,
             "storage-race-bind-" + uuid.uuid4().hex[:8],
             "BIND",
         )
-        _set_enabled(volume_default, False)
-        _set_enabled(bind_default, False)
+        _set_enabled(admin_client, volume_default, False)
+        _set_enabled(admin_client, bind_default, False)
         yield {
             "volume": volume_pool,
             "bind": bind_pool,
@@ -249,13 +258,13 @@ def race_pools():
         }
     finally:
         if volume_default is not None:
-            _set_enabled(volume_default, True)
+            _set_enabled(admin_client, volume_default, True)
         if bind_default is not None:
-            _set_enabled(bind_default, True)
+            _set_enabled(admin_client, bind_default, True)
         if volume_pool is not None:
-            _set_enabled(volume_pool, False)
+            _set_enabled(admin_client, volume_pool, False)
         if bind_pool is not None:
-            _set_enabled(bind_pool, False)
+            _set_enabled(admin_client, bind_pool, False)
 
 
 def test_concurrent_volume_bookings_do_not_overcommit(client, race_delay, race_pools):

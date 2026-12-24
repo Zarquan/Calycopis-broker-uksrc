@@ -38,6 +38,16 @@
 #       "value": 6,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 25,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -52,10 +62,12 @@ and that a candidate is rejected when one of its storage classes has no enabled
 pool.
 """
 
-import json
 import uuid
 
-from calycopis_conftest import admin_request
+from calycopis_cecrops_client.models import (
+    CecropsStoragePoolCreate,
+    CecropsStoragePoolUpdate,
+)
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -121,6 +133,17 @@ def _submit(client, name):
     return response.offers[0]
 
 
+def _set_storage_pool_enabled(admin_client, pool_uuid, enabled):
+    """Change a storage pool's enabled flag through the generated client."""
+    admin_client.storage_pools.storage_pool_update(
+        pool_uuid,
+        CecropsStoragePoolUpdate(
+            kind="uri:storage-pool-update",
+            enabled=enabled,
+        ),
+    )
+
+
 def test_http_and_file_data_book_volume_and_bind(client, database):
     """A request with both data classes gets two reservations in the right pools."""
     offer = _submit(client, "states-provisional-" + uuid.uuid4().hex[:8])
@@ -166,29 +189,23 @@ def test_direct_execution_with_data_books_storage(client, database):
     assert classes == {"VOLUME", "BIND"}, (
         f"Expected VOLUME and BIND reservations, got {classes}"
     )
-def test_volume_pool_without_capacity_is_rejected(client, database):
+def test_volume_pool_without_capacity_is_rejected(
+    client,
+    database,
+    admin_client,
+):
     """An enabled pool with no allocations cannot book and the candidate drops."""
     volume_pool = database.storage_pool_uuid("default-volume")
     assert volume_pool is not None
 
-    status, body = admin_request(
-        "POST",
-        "/admin/pools/storage",
-        {
-            "name": "states-capacity-" + uuid.uuid4().hex[:8],
-            "description": "A storage pool without an allocation.",
-            "storageClass": "VOLUME",
-        },
+    empty_pool = admin_client.storage_pools.storage_pool_create(
+        CecropsStoragePoolCreate(
+            name="states-capacity-" + uuid.uuid4().hex[:8],
+            description="A storage pool without an allocation.",
+            storage_class="VOLUME",
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    empty_pool = json.loads(body)["uuid"]
-
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{volume_pool}",
-        {"enabled": False},
-    )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
+    _set_storage_pool_enabled(admin_client, volume_pool, False)
     try:
         response = client.submit_execution(
             _make_request("states-provisional-capacity"),
@@ -207,35 +224,21 @@ def test_volume_pool_without_capacity_is_rejected(client, database):
             "A rejected candidate must not appear in the offers"
         )
     finally:
-        status, body = admin_request(
-            "POST",
-            f"/admin/pools/storage/{volume_pool}",
-            {"enabled": True},
-        )
-        assert status == 200, f"Failed to restore the volume pool: {status}: {body}"
-        status, body = admin_request(
-            "POST",
-            f"/admin/pools/storage/{empty_pool}",
-            {"enabled": False},
-        )
-        assert status == 200, f"Failed to disable the empty pool: {status}: {body}"
+        _set_storage_pool_enabled(admin_client, volume_pool, True)
+        _set_storage_pool_enabled(admin_client, empty_pool.uuid, False)
 
 
 def test_missing_bind_pool_rejects_candidate_and_leaves_no_live_storage(
     client,
     database,
+    admin_client,
 ):
     """A partial storage booking rejects the candidate and releases its rows."""
     bind_pool = database.storage_pool_uuid("default-bind")
     volume_pool = database.storage_pool_uuid("default-volume")
     assert bind_pool is not None and volume_pool is not None
 
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{bind_pool}",
-        {"enabled": False},
-    )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
+    _set_storage_pool_enabled(admin_client, bind_pool, False)
     try:
         response = client.submit_execution(
             _make_request("states-provisional-missing-bind"),
@@ -262,9 +265,4 @@ def test_missing_bind_pool_rejects_candidate_and_leaves_no_live_storage(
                 "must not have a live storage reservation"
             )
     finally:
-        status, body = admin_request(
-            "POST",
-            f"/admin/pools/storage/{bind_pool}",
-            {"enabled": True},
-        )
-        assert status == 200, f"Failed to restore the bind pool: {status}: {body}"
+        _set_storage_pool_enabled(admin_client, bind_pool, True)

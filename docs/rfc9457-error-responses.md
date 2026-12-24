@@ -38,6 +38,16 @@
         "value": 10,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 1,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -421,7 +431,7 @@ The `messages` member is the IVOA extension; the standard members are unchanged.
 
 - Java unit tests: 217 tests, 0 failures, 0 errors. The tests changed or added
   for this work are `ProblemDetailsAdviceTest`, `DirectApiDelegateImplTest`,
-  `AdminIdentityControllerTest` and `InvalidExecutionSessionUpdateExceptionTest`;
+  `AdminApiControllerTest` and `InvalidExecutionSessionUpdateExceptionTest`;
   the evaluation-only `ErrorResponseSettingsImplTest` was removed.
 - OpenAPI schema, Java Spring package and Python client builds: successful;
   `IvoaProblemDetails` is generated, the generated `/direct` `400` response maps

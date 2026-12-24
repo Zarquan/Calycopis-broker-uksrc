@@ -38,6 +38,16 @@
 #       "value": 8,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 17,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -52,15 +62,9 @@ creates a volume reservation for http(s) data and a bind reservation for file://
 data, so the two classes come from the two linker paths.
 """
 
-import base64
-import json
-import urllib.request
 import uuid
 
-from calycopis_conftest import (
-    CALYCOPIS_URL,
-    admin_credentials,
-)
+from calycopis_cecrops_client.models import CecropsStoragePoolCreate
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -129,30 +133,15 @@ def _submit_offer(client, name, location):
     return response.offers[0]
 
 
-def _create_storage_pool(name, storage_class):
-    """Create a named storage pool with the admin credentials."""
-    username, password = admin_credentials()
-    credentials = base64.b64encode(
-        f"{username}:{password}".encode("utf-8")
-    ).decode("utf-8")
-    payload = json.dumps(
-        {
-            "name": name,
-            "description": name,
-            "storageClass": storage_class,
-        }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        CALYCOPIS_URL + "/admin/pools/storage",
-        data=payload,
-        method="POST",
-    )
-    request.add_header("Accept", "application/json")
-    request.add_header("Content-Type", "application/json")
-    request.add_header("Authorization", f"Basic {credentials}")
-    with urllib.request.urlopen(request, timeout=10) as response:
-        body = json.loads(response.read().decode("utf-8"))
-    return body["uuid"]
+def _create_storage_pool(admin_client, name, storage_class):
+    """Create a named storage pool through the generated admin client."""
+    return admin_client.storage_pools.storage_pool_create(
+        CecropsStoragePoolCreate(
+            name=name,
+            description=name,
+            storage_class=storage_class,
+        )
+    ).uuid
 
 
 def test_http_data_records_default_volume_pool_and_class(client, database):
@@ -207,7 +196,7 @@ def test_file_data_records_default_bind_pool_and_class(client, database):
     )
 
 
-def test_storage_pool_live_view_is_scoped(client, database):
+def test_storage_pool_live_view_is_scoped(client, database, admin_client):
     """The live view contains an OFFERED session and drops it when rejected."""
     offer = _submit_offer(
         client,
@@ -217,6 +206,7 @@ def test_storage_pool_live_view_is_scoped(client, database):
     session_uuid = str(offer.meta.uuid)
     volume_pool = database.storage_pool_uuid("default-volume")
     other_pool = _create_storage_pool(
+        admin_client,
         "states-storage-pool-" + uuid.uuid4().hex,
         "VOLUME",
     )

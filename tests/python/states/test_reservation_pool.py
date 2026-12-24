@@ -38,6 +38,16 @@
 #       "value": 7,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 23,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -50,15 +60,9 @@ These tests are allowed to access the broker database directly (via the
 reservation view (see AGENTS.md).
 """
 
-import base64
-import json
-import urllib.request
 import uuid
 
-from calycopis_conftest import (
-    CALYCOPIS_URL,
-    admin_credentials,
-)
+from calycopis_cecrops_client.models import CecropsComputePoolCreate
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -100,29 +104,14 @@ def _submit_offer(client, name):
     return response.offers[0]
 
 
-def _create_pool(name):
-    """Create a named compute pool with the admin credentials."""
-    username, password = admin_credentials()
-    credentials = base64.b64encode(
-        f"{username}:{password}".encode("utf-8")
-    ).decode("utf-8")
-    payload = json.dumps(
-        {
-            "name": name,
-            "description": name,
-        }
-    ).encode("utf-8")
-    request = urllib.request.Request(
-        CALYCOPIS_URL + "/admin/pools/compute",
-        data=payload,
-        method="POST",
-    )
-    request.add_header("Accept", "application/json")
-    request.add_header("Content-Type", "application/json")
-    request.add_header("Authorization", f"Basic {credentials}")
-    with urllib.request.urlopen(request, timeout=10) as response:
-        body = json.loads(response.read().decode("utf-8"))
-    return body["uuid"]
+def _create_pool(admin_client, name):
+    """Create a named compute pool through the generated admin client."""
+    return admin_client.compute_pools.compute_pool_create(
+        CecropsComputePoolCreate(
+            name=name,
+            description=name,
+        )
+    ).uuid
 
 
 def test_offered_reservation_records_default_pool(client, database):
@@ -150,13 +139,14 @@ def test_offered_reservation_records_default_pool(client, database):
     )
 
 
-def test_live_reservations_are_scoped_to_the_pool(client, database):
+def test_live_reservations_are_scoped_to_the_pool(client, database, admin_client):
     """A pool's live view excludes terminal sessions and other pools."""
     offer = _submit_offer(client, "states-reservation-pool-scoped")
     session_uuid = str(offer.meta.uuid)
     default_pool = database.default_pool_uuid()
     other_pool = _create_pool(
-        "states-reservation-pool-" + uuid.uuid4().hex
+        admin_client,
+        "states-reservation-pool-" + uuid.uuid4().hex,
     )
 
     assert session_uuid in database.live_reservation_sessions(default_pool), (

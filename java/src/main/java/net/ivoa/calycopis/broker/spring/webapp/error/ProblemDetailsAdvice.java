@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 49,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -39,6 +49,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -47,10 +58,15 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -180,6 +196,291 @@ extends ResponseEntityExceptionHandler
             );
         return this.response(
             details
+            );
+        }
+
+    /**
+     * Translate generated admin request-body validation failures into the
+     * broker's existing admin problem types.
+     *
+     */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+        final MethodArgumentNotValidException exception,
+        final HttpHeaders headers,
+        final HttpStatusCode status,
+        final WebRequest request
+        ){
+        ProblemType type = this.adminProblemType(
+            request,
+            null
+            );
+        if (type == null)
+            {
+            return super.handleMethodArgumentNotValid(
+                exception,
+                headers,
+                status,
+                request
+                );
+            }
+        List<FieldError> errors = exception.getBindingResult().getFieldErrors();
+        if (errors.isEmpty())
+            {
+            return this.adminProblem(
+                type,
+                "The request body is invalid.",
+                headers,
+                request
+                );
+            }
+        StringBuilder fields = new StringBuilder();
+        for (FieldError error : errors)
+            {
+            if (fields.length() > 0)
+                {
+                fields.append(", ");
+                }
+            fields.append(
+                error.getField()
+                );
+            }
+        return this.adminProblem(
+            type,
+            "Invalid fields: " + fields + ".",
+            headers,
+            request
+            );
+        }
+
+    /**
+     * Translate generated admin request-body decoding failures into the
+     * broker's existing admin problem types.
+     *
+     */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+        final HttpMessageNotReadableException exception,
+        final HttpHeaders headers,
+        final HttpStatusCode status,
+        final WebRequest request
+        ){
+        ProblemType type = this.adminProblemType(
+            request,
+            null
+            );
+        if (type == null)
+            {
+            return super.handleHttpMessageNotReadable(
+                exception,
+                headers,
+                status,
+                request
+                );
+            }
+        return this.adminProblem(
+            type,
+            "The request body is malformed or does not match the admin schema.",
+            headers,
+            request
+            );
+        }
+
+    /**
+     * Translate generated admin method validation failures into the broker's
+     * existing admin problem types.
+     *
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+        final HandlerMethodValidationException exception,
+        final HttpHeaders headers,
+        final HttpStatusCode status,
+        final WebRequest request
+        ){
+        ProblemType type = this.adminProblemType(
+            request,
+            null
+            );
+        if (type == null)
+            {
+            return super.handleHandlerMethodValidationException(
+                exception,
+                headers,
+                status,
+                request
+                );
+            }
+        return this.adminProblem(
+            type,
+            "The request does not match the admin schema.",
+            headers,
+            request
+            );
+        }
+
+    /**
+     * Translate generated admin UUID path-variable conversion failures into
+     * the broker's existing admin problem types.
+     *
+     */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(
+        final TypeMismatchException exception,
+        final HttpHeaders headers,
+        final HttpStatusCode status,
+        final WebRequest request
+        ){
+        String parameterName = null;
+        if (exception instanceof MethodArgumentTypeMismatchException mismatch)
+            {
+            parameterName = mismatch.getName();
+            }
+        ProblemType type = this.adminProblemType(
+            request,
+            parameterName
+            );
+        if (type == null)
+            {
+            return super.handleTypeMismatch(
+                exception,
+                headers,
+                status,
+                request
+                );
+            }
+        return this.adminProblem(
+            type,
+            "The request path contains an invalid identifier.",
+            headers,
+            request
+            );
+        }
+
+    /**
+     * Map an admin request path onto the problem type for its resource family.
+     *
+     */
+    private ProblemType adminProblemType(
+        final WebRequest request,
+        final String parameterName
+        ){
+        if (!(request instanceof ServletWebRequest servletWebRequest))
+            {
+            return null;
+            }
+        String path = servletWebRequest.getRequest().getRequestURI();
+        if (!path.startsWith("/admin/"))
+            {
+            return null;
+            }
+        if (parameterName != null && "poolUuid".equals(parameterName))
+            {
+            if (path.startsWith("/admin/pools/compute"))
+                {
+                return ProblemType.INVALID_POOL;
+                }
+            if (path.startsWith("/admin/pools/storage"))
+                {
+                return ProblemType.INVALID_STORAGE_POOL;
+                }
+            }
+        if (path.startsWith("/admin/identities"))
+            {
+            return ProblemType.INVALID_IDENTITY;
+            }
+        if (
+            path.startsWith("/admin/allocations/compute")
+            || this.isNestedCollection(path, "/admin/pools/compute/", "/allocations")
+            )
+            {
+            return ProblemType.INVALID_ALLOCATION;
+            }
+        if (
+            path.startsWith("/admin/policies/compute")
+            || this.isNestedCollection(path, "/admin/pools/compute/", "/policies")
+            )
+            {
+            return ProblemType.INVALID_POLICY;
+            }
+        if (
+            path.startsWith("/admin/allocations/storage")
+            || this.isNestedCollection(path, "/admin/pools/storage/", "/allocations")
+            )
+            {
+            return ProblemType.INVALID_STORAGE_ALLOCATION;
+            }
+        if (
+            path.startsWith("/admin/policies/storage")
+            || this.isNestedCollection(path, "/admin/pools/storage/", "/policies")
+            )
+            {
+            return ProblemType.INVALID_STORAGE_POLICY;
+            }
+        if (path.startsWith("/admin/pools/compute"))
+            {
+            return ProblemType.INVALID_POOL;
+            }
+        if (path.startsWith("/admin/pools/storage"))
+            {
+            return ProblemType.INVALID_STORAGE_POOL;
+            }
+        return null;
+        }
+
+    /**
+     * Whether a path is a resource collection nested under a pool.
+     *
+     */
+    private boolean isNestedCollection(
+        final String path,
+        final String prefix,
+        final String suffix
+        ){
+        if (!path.startsWith(prefix) || !path.endsWith(suffix))
+            {
+            return false;
+            }
+        String remainder = path.substring(
+            prefix.length(),
+            path.length() - suffix.length()
+            );
+        return !remainder.isEmpty() && remainder.indexOf('/') < 0;
+        }
+
+    /**
+     * Build an admin problem response for a framework exception.
+     *
+     */
+    private ResponseEntity<Object> adminProblem(
+        final ProblemType type,
+        final String detail,
+        final HttpHeaders headers,
+        final WebRequest request
+        ){
+        HttpServletRequest servletRequest = null;
+        if (request instanceof ServletWebRequest servletWebRequest)
+            {
+            servletRequest = servletWebRequest.getRequest();
+            }
+        IvoaProblemDetails details = this.factory.create(
+            type,
+            this.truncate(
+                detail
+                ),
+            servletRequest
+            );
+        HttpHeaders responseHeaders = new HttpHeaders();
+        responseHeaders.putAll(
+            headers
+            );
+        responseHeaders.setContentType(
+            MediaType.APPLICATION_PROBLEM_JSON
+            );
+        return new ResponseEntity<>(
+            details,
+            responseHeaders,
+            type.getStatus()
             );
         }
 

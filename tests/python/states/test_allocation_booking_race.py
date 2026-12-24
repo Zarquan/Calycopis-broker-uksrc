@@ -38,6 +38,16 @@
 #       "value": 8,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 37,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -56,10 +66,17 @@ import time
 import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 
 import pytest
 
-from calycopis_conftest import admin_request, CALYCOPIS_URL
+from calycopis_cecrops_client.exceptions import ApiException as CecropsApiException
+from calycopis_cecrops_client.models import (
+    CecropsStorageAllocationCreate,
+    CecropsStoragePoolCreate,
+    CecropsStoragePoolUpdate,
+)
+from calycopis_conftest import CALYCOPIS_URL
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -134,39 +151,41 @@ def _make_request(name):
     )
 
 
-def _create_pool_and_allocation():
-    status, body = admin_request(
-        "POST",
-        "/admin/pools/storage",
-        {
-            "name": "storage-race-alloc-" + uuid.uuid4().hex[:8],
-            "description": "A one-GiB allocation race pool.",
-            "storageClass": "VOLUME",
-        },
+def _create_pool_and_allocation(admin_client):
+    pool = admin_client.storage_pools.storage_pool_create(
+        CecropsStoragePoolCreate(
+            name="storage-race-alloc-" + uuid.uuid4().hex[:8],
+            description="A one-GiB allocation race pool.",
+            storage_class="VOLUME",
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    pool = json.loads(body)["uuid"]
-
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{pool}/allocations",
-        {
-            "size": 1,
-            "start": "1970-01-01T00:00:00Z",
-        },
+    allocation = admin_client.create_storage_allocation(
+        pool.uuid,
+        CecropsStorageAllocationCreate(
+            size=1,
+            start=datetime(1970, 1, 1, tzinfo=timezone.utc),
+        ),
     )
-    assert status in (200, 303), f"Expected 200 or 303, got {status}: {body}"
-    allocation = json.loads(body)["uuid"]
-    return pool, allocation
+    return pool.uuid, allocation.uuid
 
 
-def _set_enabled(pool_uuid, enabled):
-    status, body = admin_request(
-        "POST",
-        f"/admin/pools/storage/{pool_uuid}",
-        {"enabled": enabled},
+def _set_enabled(admin_client, pool_uuid, enabled):
+    admin_client.storage_pools.storage_pool_update(
+        pool_uuid,
+        CecropsStoragePoolUpdate(
+            kind="uri:storage-pool-update",
+            enabled=enabled,
+        ),
     )
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
+
+
+def _delete_status(admin_client, identifier):
+    """Delete a storage allocation and return its HTTP status."""
+    try:
+        admin_client.storage_allocations.storage_allocation_delete(identifier)
+        return 204
+    except CecropsApiException as error:
+        return error.status
 
 
 def _submit(client, name):
@@ -181,17 +200,15 @@ def _submit(client, name):
 
 
 @pytest.fixture
-def race_allocation():
-    status, body = admin_request("GET", "/admin/pools/storage")
-    assert status == 200, f"Expected 200 OK, got {status}: {body}"
+def race_allocation(admin_client):
     default_volume = None
-    for pool in json.loads(body):
-        if pool["name"] == "default-volume":
-            default_volume = pool["uuid"]
+    for pool in admin_client.storage_pools.storage_pool_list():
+        if pool.name == "default-volume":
+            default_volume = pool.uuid
     assert default_volume is not None
 
-    pool, allocation = _create_pool_and_allocation()
-    _set_enabled(default_volume, False)
+    pool, allocation = _create_pool_and_allocation(admin_client)
+    _set_enabled(admin_client, default_volume, False)
     try:
         yield {
             "pool": pool,
@@ -199,11 +216,16 @@ def race_allocation():
             "default": default_volume,
         }
     finally:
-        _set_enabled(default_volume, True)
-        _set_enabled(pool, False)
+        _set_enabled(admin_client, default_volume, True)
+        _set_enabled(admin_client, pool, False)
 
 
-def test_delete_before_booking_leaves_no_stale_capacity(client, race_delay, race_allocation):
+def test_delete_before_booking_leaves_no_stale_capacity(
+    client,
+    admin_client,
+    race_delay,
+    race_allocation,
+):
     """A delete racing a booking cannot leave both a live reservation and no capacity."""
     with ThreadPoolExecutor(max_workers=2) as pool:
         booking_future = pool.submit(
@@ -212,14 +234,14 @@ def test_delete_before_booking_leaves_no_stale_capacity(client, race_delay, race
             "states-alloc-race-immediate-" + uuid.uuid4().hex[:8],
         )
         delete_future = pool.submit(
-            admin_request,
-            "DELETE",
-            f"/admin/allocations/storage/{race_allocation['allocation']}",
+            _delete_status,
+            admin_client,
+            race_allocation["allocation"],
         )
         response = booking_future.result()
-        status, body = delete_future.result()
+        status = delete_future.result()
 
-    assert status in (204, 409), f"Unexpected delete status {status}: {body}"
+    assert status in (204, 409), f"Unexpected delete status {status}"
     if response.result == "YES":
         assert status == 409, (
             "A live booking must prevent the allocation delete"
@@ -230,21 +252,26 @@ def test_delete_before_booking_leaves_no_stale_capacity(client, race_delay, race
         )
 
 
-def test_delete_after_booking_is_refused(client, race_delay, race_allocation):
+def test_delete_after_booking_is_refused(
+    client,
+    admin_client,
+    race_delay,
+    race_allocation,
+):
     """A delete that waits for a live booking must fail with 409."""
     response = _submit(
         client,
         "states-alloc-race-late-" + uuid.uuid4().hex[:8],
     )
     time.sleep(race_delay + 1)
-    status, body = admin_request(
-        "DELETE",
-        f"/admin/allocations/storage/{race_allocation['allocation']}",
+    status = _delete_status(
+        admin_client,
+        race_allocation["allocation"],
     )
     assert response.result == "YES", (
         f"Expected a booking, got {response.result}. "
         f"Messages: {response.meta.messages if response.meta else 'none'}"
     )
     assert status == 409, (
-        f"A live booking must refuse the delete, got {status}: {body}"
+        f"A live booking must refuse the delete, got {status}"
     )

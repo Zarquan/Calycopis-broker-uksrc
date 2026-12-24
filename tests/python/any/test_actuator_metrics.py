@@ -38,6 +38,16 @@
 #       "value": 20,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-24T06:52:00/2026-12-24T07:40:00",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 26,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -55,7 +65,6 @@ Requires:
   - The admin credentials from admin.yaml, which conftest reads.
 """
 
-import json
 import re
 import time
 import urllib.request
@@ -64,10 +73,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from calycopis_conftest import admin_request
+from calycopis_cecrops_client.models import (
+    CecropsComputeAllocationCreate,
+    CecropsComputePoolCreate,
+    CecropsStorageAllocationCreate,
+    CecropsStoragePoolCreate,
+)
 
-POOLS_PATH = "/admin/pools/compute"
-STORAGE_POOLS_PATH = "/admin/pools/storage"
 METRICS_PATH = "/actuator/prometheus"
 
 CORES_METRIC = "calycopis_compute_pool_cores"
@@ -134,79 +146,66 @@ def _metric_value(samples, metric_name, pool_name, state):
     return None
 
 
-def _create_pool():
+def _create_pool(admin_client):
     """Create an isolated pool and return its name and identifier."""
     name = "metrics-pool-" + uuid.uuid4().hex[:12]
-    status, body = admin_request(
-        "POST",
-        POOLS_PATH,
-        {
-            "name": name,
-            "description": "A pool for Prometheus metrics tests."
-        }
+    pool = admin_client.compute_pools.compute_pool_create(
+        CecropsComputePoolCreate(
+            name=name,
+            description="A pool for Prometheus metrics tests.",
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    return name, json.loads(body)["uuid"]
+    return name, pool.uuid
 
 
-def _create_allocation(pool_uuid, cores, memory_gib):
+def _create_allocation(admin_client, pool_uuid, cores, memory_gib):
     """Create an allocation covering the current time."""
     now = datetime.now(timezone.utc)
-    status, body = admin_request(
-        "POST",
-        f"{POOLS_PATH}/{pool_uuid}/allocations",
-        {
-            "cores": cores,
-            "memory": memory_gib,
-            "start": (now - timedelta(hours=1)).isoformat(),
-            "end": (now + timedelta(hours=1)).isoformat()
-        }
-    )
-    assert status in (200, 201, 303), (
-        f"Expected an allocation, got {status}: {body}"
+    admin_client.create_compute_allocation(
+        pool_uuid,
+        CecropsComputeAllocationCreate(
+            cores=cores,
+            memory=memory_gib,
+            start=now - timedelta(hours=1),
+            end=now + timedelta(hours=1),
+        ),
     )
 
 
-def _create_storage_pool():
+def _create_storage_pool(admin_client):
     """Create an isolated storage pool and return its name and identifier."""
     name = "storage-metrics-pool-" + uuid.uuid4().hex[:12]
-    status, body = admin_request(
-        "POST",
-        STORAGE_POOLS_PATH,
-        {
-            "name": name,
-            "description": "A storage pool for Prometheus metrics tests.",
-            "storageClass": "VOLUME"
-        }
+    pool = admin_client.storage_pools.storage_pool_create(
+        CecropsStoragePoolCreate(
+            name=name,
+            description="A storage pool for Prometheus metrics tests.",
+            storage_class="VOLUME",
+        )
     )
-    assert status == 201, f"Expected 201 Created, got {status}: {body}"
-    return name, json.loads(body)["uuid"]
+    return name, pool.uuid
 
 
-def _create_storage_allocation(pool_uuid, size_gib):
+def _create_storage_allocation(admin_client, pool_uuid, size_gib):
     """Create a storage allocation covering the current time."""
     now = datetime.now(timezone.utc)
-    status, body = admin_request(
-        "POST",
-        f"{STORAGE_POOLS_PATH}/{pool_uuid}/allocations",
-        {
-            "size": size_gib,
-            "start": (now - timedelta(hours=1)).isoformat(),
-            "end": (now + timedelta(hours=1)).isoformat()
-        }
-    )
-    assert status in (200, 201, 303), (
-        f"Expected a storage allocation, got {status}: {body}"
+    admin_client.create_storage_allocation(
+        pool_uuid,
+        CecropsStorageAllocationCreate(
+            size=size_gib,
+            start=now - timedelta(hours=1),
+            end=now + timedelta(hours=1),
+        ),
     )
 
 
-def test_prometheus_compute_pool_metrics(broker_url):
+def test_prometheus_compute_pool_metrics(broker_url, admin_client):
     """The endpoint must expose allocated, reserved and available values."""
-    pool_name, pool_uuid = _create_pool()
+    pool_name, pool_uuid = _create_pool(admin_client)
     _create_allocation(
+        admin_client,
         pool_uuid,
         cores=7,
-        memory_gib=3
+        memory_gib=3,
     )
 
     deadline = time.monotonic() + 45
@@ -280,12 +279,13 @@ def test_prometheus_compute_pool_metrics(broker_url):
     ) == 3 * BYTES_PER_GIB
 
 
-def test_prometheus_storage_pool_metrics(broker_url):
+def test_prometheus_storage_pool_metrics(broker_url, admin_client):
     """The endpoint must expose storage allocated, reserved and available values."""
-    pool_name, pool_uuid = _create_storage_pool()
+    pool_name, pool_uuid = _create_storage_pool(admin_client)
     _create_storage_allocation(
+        admin_client,
         pool_uuid,
-        size_gib=5
+        size_gib=5,
     )
 
     deadline = time.monotonic() + 45
