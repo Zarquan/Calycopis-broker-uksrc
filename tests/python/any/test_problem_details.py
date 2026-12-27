@@ -58,6 +58,16 @@
 #       "value": 23,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 3,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -82,10 +92,10 @@ import uuid
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import ConflictException, ForbiddenException
-from calycopis_cecrops_client.models import (
-    CecropsIdentityCreate,
-    CecropsProblemDetails,
+from calycopis_adminapi_client.exceptions import ConflictException, ForbiddenException
+from calycopis_adminapi_client.models import (
+    AdminIdentityCreate,
+    AdminProblemDetails,
 )
 from calycopis_conftest import admin_credentials
 from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
@@ -225,7 +235,7 @@ def _assert_client_problem(
     assert content_type.split(";")[0].strip() == PROBLEM_TYPE, (
         f"Expected {PROBLEM_TYPE}, got {content_type}"
     )
-    problem = CecropsProblemDetails.from_json(error.body)
+    problem = AdminProblemDetails.from_json(error.body)
     assert problem.status == expected_status, (
         f"Expected problem status {expected_status}, got {problem.status}"
     )
@@ -341,7 +351,7 @@ class TestProblemDetails:
         """An authenticated non-admin gets a 403 problem document."""
         try:
             alice_admin_client.admin_identity.admin_identity_create(
-                CecropsIdentityCreate(
+                AdminIdentityCreate(
                     username="not-an-admin",
                     password="not-a-password",
                 )
@@ -406,14 +416,14 @@ class TestProblemDetails:
         """A duplicate identity returns an identity-name-in-use problem."""
         identity = f"problem-identity-{uuid.uuid4().hex[:8]}"
         admin_client.admin_identity.admin_identity_create(
-            CecropsIdentityCreate(
+            AdminIdentityCreate(
                 username=identity,
                 password="not-a-real-password",
             )
         )
         try:
             admin_client.admin_identity.admin_identity_create(
-                CecropsIdentityCreate(
+                AdminIdentityCreate(
                     username=identity,
                     password="not-a-real-password",
                 )

@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 9,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -54,12 +64,12 @@ import net.ivoa.calycopis.broker.engine.entities.compute.allocation.simple.Simpl
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleComputeResourcePoolEntity;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.api.AdminApiDelegate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocationCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePoolCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsProblemDetails;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePoolUpdate;
+import net.ivoa.calycopis.adminapi.spring.api.AdminApiDelegate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocationCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePoolCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminProblemDetails;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePoolUpdate;
 
 /**
  * Tests the generated admin delegate adapter.
@@ -153,15 +163,15 @@ public class AdminApiDelegateTest
         Mockito.when(
             this.computePoolService.create(
                 Mockito.any(
-                    CecropsComputePoolCreate.class
+                    AdminComputePoolCreate.class
                     )
                 )
             ).thenReturn(
                 entity
                 );
 
-        ResponseEntity<CecropsComputePool> response = this.delegate.computePoolCreate(
-            new CecropsComputePoolCreate(
+        ResponseEntity<AdminComputePool> response = this.delegate.computePoolCreate(
+            new AdminComputePoolCreate(
                 "created"
                 )
             );
@@ -198,16 +208,16 @@ public class AdminApiDelegateTest
                     poolIdentifier
                     ),
                 Mockito.any(
-                    CecropsComputeAllocationCreate.class
+                    AdminComputeAllocationCreate.class
                     )
                 )
             ).thenReturn(
                 entity
                 );
 
-        ResponseEntity<CecropsProblemDetails> response = this.delegate.computePoolAllocationCreate(
+        ResponseEntity<AdminProblemDetails> response = this.delegate.computePoolAllocationCreate(
             poolIdentifier,
-            new CecropsComputeAllocationCreate(
+            new AdminComputeAllocationCreate(
                 1L,
                 1L
                 )
@@ -229,7 +239,7 @@ public class AdminApiDelegateTest
             BrokerProblemException.class,
             () -> this.delegate.computePoolUpdate(
                 UUID.randomUUID(),
-                new CecropsStoragePoolUpdate(
+                new AdminStoragePoolUpdate(
                     "uri:storage-pool-update"
                     )
                 )

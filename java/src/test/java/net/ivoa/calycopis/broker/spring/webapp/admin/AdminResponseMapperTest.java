@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 12,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -56,12 +66,12 @@ import net.ivoa.calycopis.broker.engine.entities.storage.pool.StorageClass;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyKind;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntity;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryFloorPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeFloorPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryFloorPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeFloorPolicy;
 
 /**
  * Tests the entity-to-generated-model mapping for the admin responses.
@@ -85,7 +95,7 @@ public class AdminResponseMapperTest
         Mockito.when(entity.isEnabled()).thenReturn(true);
         Mockito.when(entity.getCreated()).thenReturn(created);
 
-        CecropsComputePool response = new AdminResponseMapper().computePool(
+        AdminComputePool response = new AdminResponseMapper().computePool(
             entity
             );
 
@@ -113,13 +123,13 @@ public class AdminResponseMapperTest
         Mockito.when(entity.getStorageClass()).thenReturn(StorageClass.VOLUME);
         Mockito.when(entity.getCreated()).thenReturn(created);
 
-        CecropsStoragePool response = new AdminResponseMapper().storagePool(
+        AdminStoragePool response = new AdminResponseMapper().storagePool(
             entity
             );
 
         assertEquals(identifier, response.getUuid());
         assertEquals("storage", response.getName());
-        assertEquals(CecropsStoragePool.StorageClassEnum.VOLUME, response.getStorageClass());
+        assertEquals(AdminStoragePool.StorageClassEnum.VOLUME, response.getStorageClass());
         assertEquals(Integer.valueOf(3), response.getPriority());
         assertEquals(Boolean.TRUE, response.getEnabled());
         }
@@ -145,7 +155,7 @@ public class AdminResponseMapperTest
         Mockito.when(entity.getEnd()).thenReturn(null);
         Mockito.when(entity.getCreated()).thenReturn(start);
 
-        CecropsComputeAllocation response = new AdminResponseMapper().computeAllocation(
+        AdminComputeAllocation response = new AdminResponseMapper().computeAllocation(
             entity
             );
 
@@ -177,7 +187,7 @@ public class AdminResponseMapperTest
         Mockito.when(entity.getEnd()).thenReturn(null);
         Mockito.when(entity.getCreated()).thenReturn(start);
 
-        CecropsStorageAllocation response = new AdminResponseMapper().storageAllocation(
+        AdminStorageAllocation response = new AdminResponseMapper().storageAllocation(
             entity
             );
 
@@ -212,8 +222,8 @@ public class AdminResponseMapperTest
             entity
             );
 
-        CecropsComputeMemoryFloorPolicy policy = assertInstanceOf(
-            CecropsComputeMemoryFloorPolicy.class,
+        AdminComputeMemoryFloorPolicy policy = assertInstanceOf(
+            AdminComputeMemoryFloorPolicy.class,
             response
             );
         assertEquals(SimpleComputePoolPolicyKind.MEMORY_FLOOR.getConfigName(), policy.getKind());
@@ -245,8 +255,8 @@ public class AdminResponseMapperTest
             entity
             );
 
-        CecropsStorageSizeFloorPolicy policy = assertInstanceOf(
-            CecropsStorageSizeFloorPolicy.class,
+        AdminStorageSizeFloorPolicy policy = assertInstanceOf(
+            AdminStorageSizeFloorPolicy.class,
             response
             );
         assertEquals(SimpleStoragePoolPolicyKind.SIZE_FLOOR.getConfigName(), policy.getKind());

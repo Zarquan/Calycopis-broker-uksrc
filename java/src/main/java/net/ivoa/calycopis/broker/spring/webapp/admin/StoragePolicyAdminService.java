@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -50,16 +60,16 @@ import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStora
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageOwnerPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageOwnerPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeCeilingPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeCeilingPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeFloorPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeFloorPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageTimeWindowPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageTimeWindowPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageOwnerPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageOwnerPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeCeilingPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeCeilingPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeFloorPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeFloorPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageTimeWindowPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageTimeWindowPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminUpdate;
 
 /**
  * Admin operations for storage pool policies.
@@ -102,7 +112,7 @@ public class StoragePolicyAdminService
      */
     public SimpleStoragePoolPolicyEntity create(
         final UUID poolIdentifier,
-        final CecropsStoragePolicyCreate request
+        final AdminStoragePolicyCreate request
         ){
         SimpleStorageResourcePoolEntity pool = this.findPool(
             poolIdentifier
@@ -153,7 +163,7 @@ public class StoragePolicyAdminService
      */
     public SimpleStoragePoolPolicyEntity update(
         final UUID identifier,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
         SimpleStoragePoolPolicyEntity entity = this.find(
             identifier
@@ -251,9 +261,9 @@ public class StoragePolicyAdminService
      * Extract and validate a policy create request.
      *
      */
-    private PolicyValues values(final CecropsStoragePolicyCreate request)
+    private PolicyValues values(final AdminStoragePolicyCreate request)
         {
-        if (request instanceof CecropsStorageSizeFloorPolicyCreate floor)
+        if (request instanceof AdminStorageSizeFloorPolicyCreate floor)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.SIZE_FLOOR,
@@ -265,7 +275,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageSizeCeilingPolicyCreate ceiling)
+        if (request instanceof AdminStorageSizeCeilingPolicyCreate ceiling)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.SIZE_CEILING,
@@ -277,7 +287,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageOwnerPolicyCreate owner)
+        if (request instanceof AdminStorageOwnerPolicyCreate owner)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.OWNER,
@@ -289,7 +299,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageTimeWindowPolicyCreate window)
+        if (request instanceof AdminStorageTimeWindowPolicyCreate window)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.TIME_WINDOW,
@@ -311,9 +321,9 @@ public class StoragePolicyAdminService
      * Extract and validate a policy update request.
      *
      */
-    private PolicyValues values(final CecropsUpdate request)
+    private PolicyValues values(final AdminUpdate request)
         {
-        if (request instanceof CecropsStorageSizeFloorPolicyUpdate floor)
+        if (request instanceof AdminStorageSizeFloorPolicyUpdate floor)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.SIZE_FLOOR,
@@ -325,7 +335,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageSizeCeilingPolicyUpdate ceiling)
+        if (request instanceof AdminStorageSizeCeilingPolicyUpdate ceiling)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.SIZE_CEILING,
@@ -337,7 +347,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageOwnerPolicyUpdate owner)
+        if (request instanceof AdminStorageOwnerPolicyUpdate owner)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.OWNER,
@@ -349,7 +359,7 @@ public class StoragePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsStorageTimeWindowPolicyUpdate window)
+        if (request instanceof AdminStorageTimeWindowPolicyUpdate window)
             {
             return validate(
                 SimpleStoragePoolPolicyKind.TIME_WINDOW,

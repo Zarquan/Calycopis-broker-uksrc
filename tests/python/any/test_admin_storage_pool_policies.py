@@ -38,6 +38,16 @@
 #       "value": 70,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 10,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -47,7 +57,7 @@
 Integration tests for the admin storage pool priority, enabled flag and policy
 endpoints.
 
-The admin policy API is generated from the Calycopis-cecrops schema.
+The admin policy API is generated from the Calycopis-adminapi schema.
 These tests use the generated Python client for normal operations and raw
 HTTP only for schema-invalid requests.
 They cover the pool update, the policy collection under a pool, the individual
@@ -63,19 +73,19 @@ import uuid
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import (
+from calycopis_adminapi_client.exceptions import (
     BadRequestException,
     ConflictException,
     ForbiddenException,
     NotFoundException,
     UnauthorizedException,
 )
-from calycopis_cecrops_client.models import (
-    CecropsStoragePoolCreate,
-    CecropsStoragePoolUpdate,
-    CecropsStorageSizeCeilingPolicyCreate,
-    CecropsStorageSizeFloorPolicyCreate,
-    CecropsStorageSizeFloorPolicyUpdate,
+from calycopis_adminapi_client.models import (
+    AdminStoragePoolCreate,
+    AdminStoragePoolUpdate,
+    AdminStorageSizeCeilingPolicyCreate,
+    AdminStorageSizeFloorPolicyCreate,
+    AdminStorageSizeFloorPolicyUpdate,
 )
 from calycopis_conftest import raw_admin_request
 
@@ -88,7 +98,7 @@ def _pool_name() -> str:
 def _create_pool(admin_client, name: str):
     """Create a storage pool, disable it, and return its identifier."""
     pool = admin_client.storage_pools.storage_pool_create(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name=name,
             description="A pool for storage policy tests.",
             storage_class="VOLUME",
@@ -96,7 +106,7 @@ def _create_pool(admin_client, name: str):
     )
     admin_client.storage_pools.storage_pool_update(
         pool.uuid,
-        CecropsStoragePoolUpdate(
+        AdminStoragePoolUpdate(
             kind="uri:storage-pool-update",
             enabled=False,
         ),
@@ -127,7 +137,7 @@ def test_pool_update_changes_priority_and_enabled(admin_client):
 
     updated = admin_client.storage_pools.storage_pool_update(
         pool_uuid,
-        CecropsStoragePoolUpdate(
+        AdminStoragePoolUpdate(
             kind="uri:storage-pool-update",
             priority=9,
             enabled=True,
@@ -159,7 +169,7 @@ def test_pool_update_rejects_empty_update(admin_client):
     with pytest.raises(BadRequestException):
         admin_client.storage_pools.storage_pool_update(
             pool_uuid,
-            CecropsStoragePoolUpdate(
+            AdminStoragePoolUpdate(
                 kind="uri:storage-pool-update",
             ),
         )
@@ -175,7 +185,7 @@ def test_policy_crud(admin_client):
 
     created_response = admin_client.storage_policies.storage_pool_policy_create_with_http_info(
         pool_uuid,
-        CecropsStorageSizeFloorPolicyCreate(
+        AdminStorageSizeFloorPolicyCreate(
             kind="size-floor",
             name="floor-128",
             minimum_size=128,
@@ -200,7 +210,7 @@ def test_policy_crud(admin_client):
 
     updated = admin_client.storage_policies.storage_policy_update(
         policy_uuid,
-        CecropsStorageSizeFloorPolicyUpdate(
+        AdminStorageSizeFloorPolicyUpdate(
             kind="uri:storage-size-floor-policy-update",
             name="floor-128",
             minimum_size=256,
@@ -234,7 +244,7 @@ def test_policy_name_in_use_is_409(admin_client):
     pool_uuid = _create_pool(admin_client, _pool_name())
     admin_client.storage_policies.storage_pool_policy_create(
         pool_uuid,
-        CecropsStorageSizeFloorPolicyCreate(
+        AdminStorageSizeFloorPolicyCreate(
             kind="size-floor",
             name="floor",
             minimum_size=8,
@@ -244,7 +254,7 @@ def test_policy_name_in_use_is_409(admin_client):
     with pytest.raises(ConflictException):
         admin_client.storage_policies.storage_pool_policy_create(
             pool_uuid,
-            CecropsStorageSizeCeilingPolicyCreate(
+            AdminStorageSizeCeilingPolicyCreate(
                 kind="size-ceiling",
                 name="floor",
                 maximum_size=4,
@@ -285,7 +295,7 @@ def test_unknown_pool_is_404(admin_client):
     with pytest.raises(NotFoundException):
         admin_client.storage_policies.storage_pool_policy_create(
             missing,
-            CecropsStorageSizeFloorPolicyCreate(
+            AdminStorageSizeFloorPolicyCreate(
                 kind="size-floor",
                 name="floor",
                 minimum_size=8,

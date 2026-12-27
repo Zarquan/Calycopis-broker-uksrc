@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 10,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -50,16 +60,16 @@ import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleCompu
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleComputeResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryCeilingPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryCeilingPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryFloorPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryFloorPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeOwnerPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeOwnerPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeTimeWindowPolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeTimeWindowPolicyUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryCeilingPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryCeilingPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryFloorPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryFloorPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeOwnerPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeOwnerPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeTimeWindowPolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeTimeWindowPolicyUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminUpdate;
 
 /**
  * Admin operations for compute pool policies.
@@ -102,7 +112,7 @@ public class ComputePolicyAdminService
      */
     public SimpleComputePoolPolicyEntity create(
         final UUID poolIdentifier,
-        final CecropsComputePolicyCreate request
+        final AdminComputePolicyCreate request
         ){
         SimpleComputeResourcePoolEntity pool = this.findPool(
             poolIdentifier
@@ -153,7 +163,7 @@ public class ComputePolicyAdminService
      */
     public SimpleComputePoolPolicyEntity update(
         final UUID identifier,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
         SimpleComputePoolPolicyEntity entity = this.find(
             identifier
@@ -251,9 +261,9 @@ public class ComputePolicyAdminService
      * Extract and validate a policy create request.
      *
      */
-    private PolicyValues values(final CecropsComputePolicyCreate request)
+    private PolicyValues values(final AdminComputePolicyCreate request)
         {
-        if (request instanceof CecropsComputeMemoryFloorPolicyCreate floor)
+        if (request instanceof AdminComputeMemoryFloorPolicyCreate floor)
             {
             return validate(
                 SimpleComputePoolPolicyKind.MEMORY_FLOOR,
@@ -265,7 +275,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeMemoryCeilingPolicyCreate ceiling)
+        if (request instanceof AdminComputeMemoryCeilingPolicyCreate ceiling)
             {
             return validate(
                 SimpleComputePoolPolicyKind.MEMORY_CEILING,
@@ -277,7 +287,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeOwnerPolicyCreate owner)
+        if (request instanceof AdminComputeOwnerPolicyCreate owner)
             {
             return validate(
                 SimpleComputePoolPolicyKind.OWNER,
@@ -289,7 +299,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeTimeWindowPolicyCreate window)
+        if (request instanceof AdminComputeTimeWindowPolicyCreate window)
             {
             return validate(
                 SimpleComputePoolPolicyKind.TIME_WINDOW,
@@ -311,9 +321,9 @@ public class ComputePolicyAdminService
      * Extract and validate a policy update request.
      *
      */
-    private PolicyValues values(final CecropsUpdate request)
+    private PolicyValues values(final AdminUpdate request)
         {
-        if (request instanceof CecropsComputeMemoryFloorPolicyUpdate floor)
+        if (request instanceof AdminComputeMemoryFloorPolicyUpdate floor)
             {
             return validate(
                 SimpleComputePoolPolicyKind.MEMORY_FLOOR,
@@ -325,7 +335,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeMemoryCeilingPolicyUpdate ceiling)
+        if (request instanceof AdminComputeMemoryCeilingPolicyUpdate ceiling)
             {
             return validate(
                 SimpleComputePoolPolicyKind.MEMORY_CEILING,
@@ -337,7 +347,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeOwnerPolicyUpdate owner)
+        if (request instanceof AdminComputeOwnerPolicyUpdate owner)
             {
             return validate(
                 SimpleComputePoolPolicyKind.OWNER,
@@ -349,7 +359,7 @@ public class ComputePolicyAdminService
                 null
                 );
             }
-        if (request instanceof CecropsComputeTimeWindowPolicyUpdate window)
+        if (request instanceof AdminComputeTimeWindowPolicyUpdate window)
             {
             return validate(
                 SimpleComputePoolPolicyKind.TIME_WINDOW,

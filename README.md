@@ -48,6 +48,16 @@
         "value": 7,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 3,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -67,7 +77,7 @@ Spring Boot web application, with a `mock` platform and a `docker` platform that
 runs containers via the local Docker/Podman service.
 
 The broker's `/admin` API is defined separately in the
-[Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops) project. The
+[Calycopis-adminapi](https://github.com/uksrc/Calycopis-adminapi) project. The
 broker consumes the generated Spring stubs from that project, and the Python
 integration tests use its generated admin client.
 

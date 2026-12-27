@@ -258,6 +258,16 @@
         "value": 2,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 1,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -430,9 +440,9 @@ TREBULA_REPO='git@github.com:Zarquan/Calycopis-openapi-uksrc.git'
 TREBULA_HOME="${CALYCOPIS_ROOT}/Calycopis-openapi"
 TREBULA_CODE="${TREBULA_HOME:?}/Calycopis-openapi-uksrc-zrq"
 
-CECROPS_REPO='git@github.com:Zarquan/Calycopis-cecrops.git'
-CECROPS_HOME="${CALYCOPIS_ROOT}/Calycopis-cecrops"
-CECROPS_CODE="${CECROPS_HOME:?}/Calycopis-cecrops"
+CECROPS_REPO='git@github.com:Zarquan/Calycopis-adminapi.git'
+CECROPS_HOME="${CALYCOPIS_ROOT}/Calycopis-adminapi"
+CECROPS_CODE="${CECROPS_HOME:?}/Calycopis-adminapi"
 ```
 
 The copy in the repository mirrors that file inside a container, giving the
@@ -813,9 +823,9 @@ uncovered is refused with `409`.
 
 Pools, allocations and policies are managed through the admin endpoints, which
 require the `ADMIN` authority from `admin.yaml`. The admin contract is defined
-in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops) project
+in the [Calycopis-adminapi](https://github.com/uksrc/Calycopis-adminapi) project
 and served through the generated Spring `AdminApi`. Updates use a
-`CecropsUpdate` command and must carry its `kind` (for example
+`AdminUpdate` command and must carry its `kind` (for example
 `uri:compute-pool-update`).
 
 ```bash
@@ -845,7 +855,7 @@ The generated allocation-create mapping advertises only
 `application/problem+json`, so a raw client creating an allocation should send
 that `Accept` header; the generated Python client does. A plain
 `application/json` Accept is refused by the generated mapping. The Python tests
-use the generated `calycopis_cecrops_client` for these endpoints.
+use the generated `calycopis_adminapi_client` for these endpoints.
 
 **Pool and allocation identifiers do not survive a restart.** The broker
 recreates its schema at every start (`spring.jpa.hibernate.ddl-auto: create`),

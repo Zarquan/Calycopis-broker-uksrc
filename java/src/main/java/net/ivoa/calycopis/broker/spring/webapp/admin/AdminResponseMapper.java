@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 25,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -44,21 +54,21 @@ import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.allocation.simple.SimpleStorageAllocationEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStoragePoolPolicyEntity;
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntity;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsAdminIdentity;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryCeilingPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeMemoryFloorPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeOwnerPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeTimeWindowPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageOwnerPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeCeilingPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageSizeFloorPolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageTimeWindowPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminIdentity;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryCeilingPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeMemoryFloorPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeOwnerPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeTimeWindowPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageOwnerPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeCeilingPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageSizeFloorPolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageTimeWindowPolicy;
 
 /**
  * Maps broker entities onto the generated admin response models.
@@ -72,9 +82,9 @@ public class AdminResponseMapper
      * Map an identity entity.
      *
      */
-    public CecropsAdminIdentity identity(final IdentityEntity entity)
+    public AdminIdentity identity(final IdentityEntity entity)
         {
-        return new CecropsAdminIdentity(
+        return new AdminIdentity(
             entity.getUuid(),
             entity.getUsername()
             );
@@ -84,9 +94,9 @@ public class AdminResponseMapper
      * Map a compute pool entity.
      *
      */
-    public CecropsComputePool computePool(final SimpleComputeResourcePoolEntity entity)
+    public AdminComputePool computePool(final SimpleComputeResourcePoolEntity entity)
         {
-        CecropsComputePool response = new CecropsComputePool(
+        AdminComputePool response = new AdminComputePool(
             entity.getUuid(),
             entity.getName(),
             Integer.valueOf(
@@ -107,9 +117,9 @@ public class AdminResponseMapper
      * Map a storage pool entity.
      *
      */
-    public CecropsStoragePool storagePool(final SimpleStorageResourcePoolEntity entity)
+    public AdminStoragePool storagePool(final SimpleStorageResourcePoolEntity entity)
         {
-        CecropsStoragePool response = new CecropsStoragePool(
+        AdminStoragePool response = new AdminStoragePool(
             entity.getUuid(),
             entity.getName(),
             Integer.valueOf(
@@ -118,7 +128,7 @@ public class AdminResponseMapper
             Boolean.valueOf(
                 entity.isEnabled()
                 ),
-            CecropsStoragePool.StorageClassEnum.valueOf(
+            AdminStoragePool.StorageClassEnum.valueOf(
                 entity.getStorageClass().name()
                 ),
             entity.getCreated()
@@ -133,9 +143,9 @@ public class AdminResponseMapper
      * Map a compute allocation entity.
      *
      */
-    public CecropsComputeAllocation computeAllocation(final SimpleComputeAllocationEntity entity)
+    public AdminComputeAllocation computeAllocation(final SimpleComputeAllocationEntity entity)
         {
-        CecropsComputeAllocation response = new CecropsComputeAllocation(
+        AdminComputeAllocation response = new AdminComputeAllocation(
             entity.getUuid(),
             entity.getPool().getUuid(),
             Long.valueOf(
@@ -157,9 +167,9 @@ public class AdminResponseMapper
      * Map a storage allocation entity.
      *
      */
-    public CecropsStorageAllocation storageAllocation(final SimpleStorageAllocationEntity entity)
+    public AdminStorageAllocation storageAllocation(final SimpleStorageAllocationEntity entity)
         {
-        CecropsStorageAllocation response = new CecropsStorageAllocation(
+        AdminStorageAllocation response = new AdminStorageAllocation(
             entity.getUuid(),
             entity.getPool().getUuid(),
             Long.valueOf(
@@ -178,13 +188,13 @@ public class AdminResponseMapper
      * Map a compute policy entity onto its concrete kind.
      *
      */
-    public CecropsComputePolicy computePolicy(final SimpleComputePoolPolicyEntity entity)
+    public AdminComputePolicy computePolicy(final SimpleComputePoolPolicyEntity entity)
         {
         String kind = entity.getKind().getConfigName();
         switch (entity.getKind())
             {
             case MEMORY_FLOOR:
-                return new CecropsComputeMemoryFloorPolicy(
+                return new AdminComputeMemoryFloorPolicy(
                     entity.getMinimumMemory(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -193,7 +203,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case MEMORY_CEILING:
-                return new CecropsComputeMemoryCeilingPolicy(
+                return new AdminComputeMemoryCeilingPolicy(
                     entity.getMaximumMemory(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -202,7 +212,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case OWNER:
-                return new CecropsComputeOwnerPolicy(
+                return new AdminComputeOwnerPolicy(
                     entity.getUsername(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -211,7 +221,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case TIME_WINDOW:
-                return new CecropsComputeTimeWindowPolicy(
+                return new AdminComputeTimeWindowPolicy(
                     entity.getStartHour(),
                     entity.getEndHour(),
                     entity.getUuid(),
@@ -231,13 +241,13 @@ public class AdminResponseMapper
      * Map a storage policy entity onto its concrete kind.
      *
      */
-    public CecropsStoragePolicy storagePolicy(final SimpleStoragePoolPolicyEntity entity)
+    public AdminStoragePolicy storagePolicy(final SimpleStoragePoolPolicyEntity entity)
         {
         String kind = entity.getKind().getConfigName();
         switch (entity.getKind())
             {
             case SIZE_FLOOR:
-                return new CecropsStorageSizeFloorPolicy(
+                return new AdminStorageSizeFloorPolicy(
                     entity.getMinimumSize(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -246,7 +256,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case SIZE_CEILING:
-                return new CecropsStorageSizeCeilingPolicy(
+                return new AdminStorageSizeCeilingPolicy(
                     entity.getMaximumSize(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -255,7 +265,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case OWNER:
-                return new CecropsStorageOwnerPolicy(
+                return new AdminStorageOwnerPolicy(
                     entity.getUsername(),
                     entity.getUuid(),
                     entity.getPool().getUuid(),
@@ -264,7 +274,7 @@ public class AdminResponseMapper
                     entity.getCreated()
                     );
             case TIME_WINDOW:
-                return new CecropsStorageTimeWindowPolicy(
+                return new AdminStorageTimeWindowPolicy(
                     entity.getStartHour(),
                     entity.getEndHour(),
                     entity.getUuid(),

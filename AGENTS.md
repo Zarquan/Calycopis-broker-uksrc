@@ -458,6 +458,16 @@
         "value": 11,
         "units": "%"
         }
+      },
+      {
+      "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+      "name": "@deepseek-ai/dsh",
+      "version": "0.2.2-rc.5",
+      "model": "deepseek-flash",
+      "contribution": {
+        "value": 3,
+        "units": "%"
+        }
       }
     ]
 -->
@@ -479,7 +489,7 @@ This project implements the IVOA Execution Broker service as a Spring Boot web a
    |---------------------|--------------------------------|---------|
    | `CALYCOPIS_CODE`    | `/Calycopis/Calycopis-broker`  | This project — the Execution Broker clone. |
    | `TREBULA_CODE`      | `/Calycopis/Calycopis-openapi` | The Calycopis-openapi clone — schema and generated code. |
-   | `CECROPS_CODE`      | `/Calycopis/Calycopis-cecrops` | The Calycopis-cecrops clone — admin schema and generated code. |
+   | `CECROPS_CODE`      | `/Calycopis/Calycopis-adminapi` | The Calycopis-adminapi clone — admin schema and generated code. |
    | `LITHOSIA_CODE`     | `/Zarquan/lithosia-quadra`     | The deployment project — container images and launch scripts. |
    | `DSH_HOME`          | `/opt/dsh`                     | The DSH harness home — configuration, profiles and session state, mounted separately from any project source. |
    | `CALYCOPIS_SCRATCH` | `/Calycopis/agents/scratch`    | Scratch space for agents — durable across container restarts, and outside both repositories. |
@@ -576,16 +586,16 @@ following endpoints:
    * Request body: IvoaAbstractUpdate (discriminated union of specific update types).
    * Response: IvoaAbstractExecutionSession.
    * Pattern: "patch by update-command" rather than JSON Patch – the kind of update and path decide what to change.
- * `/admin` API (generated from the Calycopis-cecrops admin schema)
-   * The admin API is defined in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops)
+ * `/admin` API (generated from the Calycopis-adminapi schema)
+   * The admin API is defined in the [Calycopis-adminapi](https://github.com/uksrc/Calycopis-adminapi)
      project, not in the ExecutionBroker schema. The broker depends on the generated
-     `calycopis-cecrops-spring` artifact and implements the generated `AdminApiDelegate`
+     `calycopis-adminapi-spring` artifact and implements the generated `AdminApiDelegate`
      in `spring/webapp/admin/`; the generated `AdminApiController` serves the same
      `/admin/**` paths.
    * All admin endpoints require the `ADMIN` authority. The `/admin/**` matcher comes
      before the blanket `GET` rule in `SecurityConfig`, which keeps them closed.
-   * The server reads and writes generated `Cecrops*` models, with JSON and YAML
-     supported for successful responses. Updates use a concrete `CecropsUpdate`
+   * The server reads and writes generated `Admin*` models, with JSON and YAML
+     supported for successful responses. Updates use a concrete `AdminUpdate`
      variant selected by `kind` (for example `uri:compute-pool-update`).
    * Pools, allocations and policies are no longer hand-written DTOs. Their request
      and response classes are generated from the admin schema.
@@ -630,7 +640,7 @@ following endpoints:
      equivalents). Response models may omit unset optional fields, so absent values
      mean `null`/absent in the wire representation.
    * The Python integration tests use the generated client in
-     `calycopis_cecrops_client` (and its authenticated `CecropsAdminClient` wrapper)
+     `calycopis_adminapi_client` (and its authenticated `AdminClient` wrapper)
      for admin operations. Raw HTTP remains only for protocol-level cases
      that the typed client cannot express, including a non-followed redirect.
 
@@ -821,10 +831,10 @@ following endpoints:
  * The Calycopis-broker project uses Python client classes generated from the schema for testing.
  * The Python project for the Python client classes (`calycopis_openapi_client`) is generated into `${TREBULA_CODE}/codegen/python/client/target/`.
 
- * The admin API is defined separately in the [Calycopis-cecrops](https://github.com/uksrc/Calycopis-cecrops) project, available at `${CECROPS_CODE}`.
- * The broker depends on `net.ivoa.calycopis:calycopis-cecrops-spring`, using the version from `cecrops.spring.version` in `config.yaml` through `CALYCOPIS_CECROPS_SPRING_VERSION`.
- * The Python admin tests use `calycopis_cecrops_client`, pinned by `cecrops.python.version` through `CALYCOPIS_CECROPS_PYTHON_VERSION`.
- * The generated admin Spring classes are in the package `net.ivoa.calycopis.cecrops.spring.api` and `net.ivoa.calycopis.cecrops.spring.model`; the broker's implementation lives in `spring/webapp/admin/`.
+ * The admin API is defined separately in the [Calycopis-adminapi](https://github.com/uksrc/Calycopis-adminapi) project, available at `${CECROPS_CODE}`.
+ * The broker depends on `net.ivoa.calycopis:calycopis-adminapi-spring`, using the version from `adminapi.spring.version` in `config.yaml` through `CALYCOPIS_ADMINAPI_SPRING_VERSION`.
+ * The Python admin tests use `calycopis_adminapi_client`, pinned by `adminapi.python.version` through `CALYCOPIS_ADMINAPI_PYTHON_VERSION`.
+ * The generated admin Spring classes are in the package `net.ivoa.calycopis.adminapi.spring.api` and `net.ivoa.calycopis.adminapi.spring.model`; the broker's implementation lives in `spring/webapp/admin/`.
 
 ## Package architecture
 
@@ -864,7 +874,7 @@ These are the concrete wiring that connects the domain logic to Spring Boot's
 dependency injection, transaction management, scheduling, and web layer.
 
  * `spring/webapp/` — ExecutionBroker API delegate implementations (`RequestsApiDelegateImpl`, `DirectApiDelegateImpl`, `OffersetsApiDelegateImpl`, `SessionsApiDelegateImpl`), the main `@SpringBootApplication` class (`AmbleckApplication`), `BaseDelegateImpl`, `YamlConverter`, and `ServletInitializer`.
- * `spring/webapp/admin/` — the generated admin delegate implementation (`AdminApiDelegateImpl`), the focused admin operation services (`*AdminService`), and `AdminResponseMapper`. The generated `AdminApiController` from the Cecrops jar is discovered by the existing component scan.
+ * `spring/webapp/admin/` — the generated admin delegate implementation (`AdminApiDelegateImpl`), the focused admin operation services (`*AdminService`), and `AdminResponseMapper`. The generated `AdminApiController` from the `calycopis-adminapi-spring` jar is discovered by the existing component scan.
  * `spring/jpa/` — All Spring Data `@Repository` interfaces (centralised in one package rather than co-located with entities).
  * `spring/platform/mock/` — `MockPlatformImpl` (`@Component`, `@Profile("mock")`) and `MockPlatformSettingsImpl`.
  * `spring/platform/docker/` — `DockerPlatformImpl` (`@Component`, `@Profile("docker")`).
@@ -1358,21 +1368,21 @@ GH_SECRET_FILE=/run/secrets/dsh-github-token-uksrc \
      * `openapi.schema.version` - the OpenAPI schema version (currently `1.0.11`).
      * `openapi.spring.version` - the generated Spring package version (currently `1.0.11-SNAPSHOT`).
      * `openapi.python.version` - the generated Python client version (currently `1.0.11.dev0`).
-   * Admin contract, under `cecrops`:
-     * `cecrops.schema.version` - the admin schema version (currently `1.0.0`).
-     * `cecrops.spring.version` - the generated admin Spring package version (currently `1.0.0-SNAPSHOT`).
-     * `cecrops.python.version` - the generated admin Python client version (currently `1.0.0.dev0`).
+   * Admin contract, under `adminapi`:
+     * `adminapi.schema.version` - the admin schema version (currently `1.0.0`).
+     * `adminapi.spring.version` - the generated admin Spring package version (currently `1.0.0-SNAPSHOT`).
+     * `adminapi.python.version` - the generated admin Python client version (currently `1.0.0.dev0`).
    * Broker product:
      * `broker.version` - the broker package version (currently `1.0.12-SNAPSHOT`).
  * The three families are independent pins. The broker's compatibility statement
    for this revision is: broker `1.0.12-SNAPSHOT`, ExecutionBroker OpenAPI
-   `1.0.11`, and Calycopis-cecrops admin API `1.0.0`.
- * The Cecrops values are explicit pins to the published Cecrops packages. They
-   are not inherited or refreshed automatically from the Cecrops project.
+   `1.0.11`, and Calycopis-adminapi `1.0.0`.
+ * The adminapi values are explicit pins to the published adminapi packages. They
+   are not inherited or refreshed automatically from the Calycopis-adminapi project.
  * `bin/versions.sh config.yaml` exports `CALYCOPIS_BROKER_VERSION`,
    `CALYCOPIS_OPENAPI_SCHEMA_VERSION`, `CALYCOPIS_OPENAPI_SPRING_VERSION`,
-   `CALYCOPIS_OPENAPI_PYTHON_VERSION`, `CALYCOPIS_CECROPS_SCHEMA_VERSION`,
-   `CALYCOPIS_CECROPS_SPRING_VERSION` and `CALYCOPIS_CECROPS_PYTHON_VERSION`.
+   `CALYCOPIS_OPENAPI_PYTHON_VERSION`, `CALYCOPIS_ADMINAPI_SCHEMA_VERSION`,
+   `CALYCOPIS_ADMINAPI_SPRING_VERSION` and `CALYCOPIS_ADMINAPI_PYTHON_VERSION`.
  * The Maven build (`java/pom.xml`) takes its version and both generated Spring
    package versions from these environment variables. The Python tests take
    both generated Python client versions from them. `bin/versions.sh` must be
@@ -1693,8 +1703,8 @@ observation window can begin after some of its run time has passed. See issues
 
 The Python tests use the Python client classes generated from the OpenAPI
 schema (`calycopis_openapi_client`) to test the ExecutionBroker API, and the
-admin client classes generated from the Calycopis-cecrops schema
-(`calycopis_cecrops_client`) to test the admin API. This covers both service
+admin client classes generated from the Calycopis-adminapi schema
+(`calycopis_adminapi_client`) to test the admin API. This covers both service
 functionality and cross-language interoperability between the Java service and
 the generated Python clients.
 
@@ -1703,7 +1713,7 @@ In CI, the tests are containerised: `tests/python/bin/run-tests.sh` runs the
 broker with the `mock` profile and runs the `mock` and `any` suites against it.
 The broker and test versions are passed as environment variables
 (`CALYCOPIS_BROKER_VERSION`, `CALYCOPIS_OPENAPI_*_VERSION`, and
-`CALYCOPIS_CECROPS_*_VERSION`). The `states` suite is
+`CALYCOPIS_ADMINAPI_*_VERSION`). The `states` suite is
 not run in CI; it needs direct database access and a broker configured with a
 specific pool and allocation.
 

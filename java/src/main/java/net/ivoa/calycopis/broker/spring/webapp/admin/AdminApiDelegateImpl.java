@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 23,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -53,27 +63,27 @@ import net.ivoa.calycopis.broker.engine.entities.storage.pool.policy.SimpleStora
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntity;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.api.AdminApiDelegate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsAdminIdentity;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocationCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocationUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePoolCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePoolUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsIdentityCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsProblemDetails;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageAllocation;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageAllocationCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStorageAllocationUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePolicy;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePolicyCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePool;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePoolCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePoolUpdate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsUpdate;
+import net.ivoa.calycopis.adminapi.spring.api.AdminApiDelegate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminIdentity;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocationCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocationUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePoolCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePoolUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminIdentityCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminProblemDetails;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageAllocation;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageAllocationCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStorageAllocationUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePolicy;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePolicyCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePool;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePoolCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePoolUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminUpdate;
 
 /**
  * Implements the generated admin API by adapting its models to the broker's
@@ -122,7 +132,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsAdminIdentity> adminIdentityCreate(final CecropsIdentityCreate request)
+    public ResponseEntity<AdminIdentity> adminIdentityCreate(final AdminIdentityCreate request)
         {
         IdentityEntity entity = this.identityService.create(
             request
@@ -144,7 +154,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputeAllocation> computeAllocationSelect(final UUID uuid)
+    public ResponseEntity<AdminComputeAllocation> computeAllocationSelect(final UUID uuid)
         {
         SimpleComputeAllocationEntity entity = this.computeAllocationService.select(
             uuid
@@ -157,11 +167,11 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputeAllocation> computeAllocationUpdate(
+    public ResponseEntity<AdminComputeAllocation> computeAllocationUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
-        if (!(request instanceof CecropsComputeAllocationUpdate update))
+        if (!(request instanceof AdminComputeAllocationUpdate update))
             {
             throw new BrokerProblemException(
                 ProblemType.INVALID_ALLOCATION,
@@ -189,7 +199,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePolicy> computePolicySelect(final UUID uuid)
+    public ResponseEntity<AdminComputePolicy> computePolicySelect(final UUID uuid)
         {
         SimpleComputePoolPolicyEntity entity = this.computePolicyService.select(
             uuid
@@ -202,9 +212,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePolicy> computePolicyUpdate(
+    public ResponseEntity<AdminComputePolicy> computePolicyUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
         SimpleComputePoolPolicyEntity entity = this.computePolicyService.update(
             uuid,
@@ -218,15 +228,15 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsProblemDetails> computePoolAllocationCreate(
+    public ResponseEntity<AdminProblemDetails> computePoolAllocationCreate(
         final UUID poolUuid,
-        final CecropsComputeAllocationCreate request
+        final AdminComputeAllocationCreate request
         ){
         SimpleComputeAllocationEntity entity = this.computeAllocationService.create(
             poolUuid,
             request
             );
-        return ResponseEntity.<CecropsProblemDetails>status(
+        return ResponseEntity.<AdminProblemDetails>status(
             HttpStatus.SEE_OTHER
             ).location(
                 URI.create(
@@ -236,9 +246,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsComputeAllocation>> computePoolAllocationList(final UUID poolUuid)
+    public ResponseEntity<List<AdminComputeAllocation>> computePoolAllocationList(final UUID poolUuid)
         {
-        List<CecropsComputeAllocation> responses = new ArrayList<>();
+        List<AdminComputeAllocation> responses = new ArrayList<>();
         for (SimpleComputeAllocationEntity entity : this.computeAllocationService.list(poolUuid))
             {
             responses.add(
@@ -253,7 +263,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePool> computePoolCreate(final CecropsComputePoolCreate request)
+    public ResponseEntity<AdminComputePool> computePoolCreate(final AdminComputePoolCreate request)
         {
         SimpleComputeResourcePoolEntity entity = this.computePoolService.create(
             request
@@ -268,9 +278,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsComputePool>> computePoolList()
+    public ResponseEntity<List<AdminComputePool>> computePoolList()
         {
-        List<CecropsComputePool> responses = new ArrayList<>();
+        List<AdminComputePool> responses = new ArrayList<>();
         for (SimpleComputeResourcePoolEntity entity : this.computePoolService.list())
             {
             responses.add(
@@ -285,9 +295,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePolicy> computePoolPolicyCreate(
+    public ResponseEntity<AdminComputePolicy> computePoolPolicyCreate(
         final UUID poolUuid,
-        final CecropsComputePolicyCreate request
+        final AdminComputePolicyCreate request
         ){
         SimpleComputePoolPolicyEntity entity = this.computePolicyService.create(
             poolUuid,
@@ -303,9 +313,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsComputePolicy>> computePoolPolicyList(final UUID poolUuid)
+    public ResponseEntity<List<AdminComputePolicy>> computePoolPolicyList(final UUID poolUuid)
         {
-        List<CecropsComputePolicy> responses = new ArrayList<>();
+        List<AdminComputePolicy> responses = new ArrayList<>();
         for (SimpleComputePoolPolicyEntity entity : this.computePolicyService.list(poolUuid))
             {
             responses.add(
@@ -320,7 +330,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePool> computePoolSelect(final UUID uuid)
+    public ResponseEntity<AdminComputePool> computePoolSelect(final UUID uuid)
         {
         SimpleComputeResourcePoolEntity entity = this.computePoolService.select(
             uuid
@@ -333,11 +343,11 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsComputePool> computePoolUpdate(
+    public ResponseEntity<AdminComputePool> computePoolUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
-        if (!(request instanceof CecropsComputePoolUpdate update))
+        if (!(request instanceof AdminComputePoolUpdate update))
             {
             throw new BrokerProblemException(
                 ProblemType.INVALID_POOL,
@@ -365,7 +375,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStorageAllocation> storageAllocationSelect(final UUID uuid)
+    public ResponseEntity<AdminStorageAllocation> storageAllocationSelect(final UUID uuid)
         {
         SimpleStorageAllocationEntity entity = this.storageAllocationService.select(
             uuid
@@ -378,11 +388,11 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStorageAllocation> storageAllocationUpdate(
+    public ResponseEntity<AdminStorageAllocation> storageAllocationUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
-        if (!(request instanceof CecropsStorageAllocationUpdate update))
+        if (!(request instanceof AdminStorageAllocationUpdate update))
             {
             throw new BrokerProblemException(
                 ProblemType.INVALID_STORAGE_ALLOCATION,
@@ -410,7 +420,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePolicy> storagePolicySelect(final UUID uuid)
+    public ResponseEntity<AdminStoragePolicy> storagePolicySelect(final UUID uuid)
         {
         SimpleStoragePoolPolicyEntity entity = this.storagePolicyService.select(
             uuid
@@ -423,9 +433,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePolicy> storagePolicyUpdate(
+    public ResponseEntity<AdminStoragePolicy> storagePolicyUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
         SimpleStoragePoolPolicyEntity entity = this.storagePolicyService.update(
             uuid,
@@ -439,15 +449,15 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsProblemDetails> storagePoolAllocationCreate(
+    public ResponseEntity<AdminProblemDetails> storagePoolAllocationCreate(
         final UUID poolUuid,
-        final CecropsStorageAllocationCreate request
+        final AdminStorageAllocationCreate request
         ){
         SimpleStorageAllocationEntity entity = this.storageAllocationService.create(
             poolUuid,
             request
             );
-        return ResponseEntity.<CecropsProblemDetails>status(
+        return ResponseEntity.<AdminProblemDetails>status(
             HttpStatus.SEE_OTHER
             ).location(
                 URI.create(
@@ -457,9 +467,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsStorageAllocation>> storagePoolAllocationList(final UUID poolUuid)
+    public ResponseEntity<List<AdminStorageAllocation>> storagePoolAllocationList(final UUID poolUuid)
         {
-        List<CecropsStorageAllocation> responses = new ArrayList<>();
+        List<AdminStorageAllocation> responses = new ArrayList<>();
         for (SimpleStorageAllocationEntity entity : this.storageAllocationService.list(poolUuid))
             {
             responses.add(
@@ -474,7 +484,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePool> storagePoolCreate(final CecropsStoragePoolCreate request)
+    public ResponseEntity<AdminStoragePool> storagePoolCreate(final AdminStoragePoolCreate request)
         {
         SimpleStorageResourcePoolEntity entity = this.storagePoolService.create(
             request
@@ -489,9 +499,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsStoragePool>> storagePoolList()
+    public ResponseEntity<List<AdminStoragePool>> storagePoolList()
         {
-        List<CecropsStoragePool> responses = new ArrayList<>();
+        List<AdminStoragePool> responses = new ArrayList<>();
         for (SimpleStorageResourcePoolEntity entity : this.storagePoolService.list())
             {
             responses.add(
@@ -506,9 +516,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePolicy> storagePoolPolicyCreate(
+    public ResponseEntity<AdminStoragePolicy> storagePoolPolicyCreate(
         final UUID poolUuid,
-        final CecropsStoragePolicyCreate request
+        final AdminStoragePolicyCreate request
         ){
         SimpleStoragePoolPolicyEntity entity = this.storagePolicyService.create(
             poolUuid,
@@ -524,9 +534,9 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<List<CecropsStoragePolicy>> storagePoolPolicyList(final UUID poolUuid)
+    public ResponseEntity<List<AdminStoragePolicy>> storagePoolPolicyList(final UUID poolUuid)
         {
-        List<CecropsStoragePolicy> responses = new ArrayList<>();
+        List<AdminStoragePolicy> responses = new ArrayList<>();
         for (SimpleStoragePoolPolicyEntity entity : this.storagePolicyService.list(poolUuid))
             {
             responses.add(
@@ -541,7 +551,7 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePool> storagePoolSelect(final UUID uuid)
+    public ResponseEntity<AdminStoragePool> storagePoolSelect(final UUID uuid)
         {
         SimpleStorageResourcePoolEntity entity = this.storagePoolService.select(
             uuid
@@ -554,11 +564,11 @@ implements AdminApiDelegate
         }
 
     @Override
-    public ResponseEntity<CecropsStoragePool> storagePoolUpdate(
+    public ResponseEntity<AdminStoragePool> storagePoolUpdate(
         final UUID uuid,
-        final CecropsUpdate request
+        final AdminUpdate request
         ){
-        if (!(request instanceof CecropsStoragePoolUpdate update))
+        if (!(request instanceof AdminStoragePoolUpdate update))
             {
             throw new BrokerProblemException(
                 ProblemType.INVALID_STORAGE_POOL,

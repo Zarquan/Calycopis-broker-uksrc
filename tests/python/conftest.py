@@ -188,6 +188,16 @@
 #       "value": 16,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -208,7 +218,7 @@ directory (``/etc/calycopis`` by default) instead of environment variables:
 Provides session-scoped fixtures that:
 - Seed test identities into the broker through the generated admin client
 - Create authenticated ExecutionBrokerClient instances for each test user
-- Create authenticated, anonymous and non-admin `CecropsAdminClient` instances
+- Create authenticated, anonymous and non-admin `AdminClient` instances
 
 The config directory can be overridden with the ``CALYCOPIS_BROKER_CONFIG_PATH``
 environment variable for non-standard setups. The broker URL defaults to the
@@ -236,14 +246,14 @@ from datetime import datetime, timezone
 import pytest
 import yaml
 
-from calycopis_cecrops_client import ApiException as CecropsApiException
-from calycopis_cecrops_client.exceptions import ConflictException as CecropsConflictException
-from calycopis_cecrops_client.models import (
-    CecropsComputePoolUpdate,
-    CecropsIdentityCreate,
-    CecropsStoragePoolUpdate,
+from calycopis_adminapi_client import ApiException as AdminApiException
+from calycopis_adminapi_client.exceptions import ConflictException as AdminConflictException
+from calycopis_adminapi_client.models import (
+    AdminComputePoolUpdate,
+    AdminIdentityCreate,
+    AdminStoragePoolUpdate,
 )
-from calycopis_cecrops_client.wrappers import CecropsAdminClient
+from calycopis_adminapi_client.wrappers import AdminClient
 from calycopis_openapi_client import ApiClient, Configuration
 from calycopis_openapi_client.exceptions import NotFoundException
 from calycopis_openapi_client.models import IvoaSimpleExecutionSessionPhase
@@ -314,7 +324,7 @@ def admin_credentials():
 
 
 def _make_admin_client(username=None, password=None):
-    """Create a generated Cecrops admin client.
+    """Create a generated admin API client.
 
     With no credentials this uses the admin account from admin.yaml. Other
     credentials create an authenticated client with that identity.
@@ -323,7 +333,7 @@ def _make_admin_client(username=None, password=None):
         username, password = admin_credentials()
     if username is None or password is None:
         raise ValueError("Admin client credentials need both a username and a password")
-    return CecropsAdminClient(
+    return AdminClient(
         host=CALYCOPIS_URL,
         username=username,
         password=password,
@@ -331,8 +341,8 @@ def _make_admin_client(username=None, password=None):
 
 
 def _make_anonymous_admin_client():
-    """Create an unauthenticated generated Cecrops admin client."""
-    return CecropsAdminClient(
+    """Create an unauthenticated generated admin API client."""
+    return AdminClient(
         host=CALYCOPIS_URL,
     )
 
@@ -637,19 +647,19 @@ def _seed_user(admin_client, username, password):
     print(f"[seed-user] POST {CALYCOPIS_URL}/admin/identities")
     try:
         identity = admin_client.admin_identity.admin_identity_create(
-            CecropsIdentityCreate(
+            AdminIdentityCreate(
                 username=username,
                 password=password,
             )
         )
         return identity.uuid
-    except CecropsConflictException:
+    except AdminConflictException:
         # The identity already exists. The broker returns an RFC 9457
         # problem details body without the existing UUID, so there is
         # nothing to return. The random test usernames make this path
         # very unlikely.
         return None
-    except CecropsApiException as error:
+    except AdminApiException as error:
         raise RuntimeError(
             f"Failed to seed user '{username}': {error}"
         ) from error
@@ -751,7 +761,7 @@ def enabled_pool_allocation():
         allocations = client.compute_allocations.compute_pool_allocation_list(
             pool.uuid
         )
-    except CecropsApiException:
+    except AdminApiException:
         return None
     if len(allocations) != 1:
         return None
@@ -806,7 +816,7 @@ def _disarm_non_default_pools(admin_client):
             continue
         admin_client.compute_pools.compute_pool_update(
             pool.uuid,
-            CecropsComputePoolUpdate(
+            AdminComputePoolUpdate(
                 kind="uri:compute-pool-update",
                 enabled=False,
             ),
@@ -827,7 +837,7 @@ def _disarm_non_default_storage_pools(admin_client):
             continue
         admin_client.storage_pools.storage_pool_update(
             pool.uuid,
-            CecropsStoragePoolUpdate(
+            AdminStoragePoolUpdate(
                 kind="uri:storage-pool-update",
                 enabled=False,
             ),

@@ -38,6 +38,16 @@
 #       "value": 70,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 7,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -45,7 +55,7 @@
 """
 Integration tests for the admin storage pool endpoints.
 
-The admin pool API is generated from the Calycopis-cecrops schema.
+The admin pool API is generated from the Calycopis-adminapi schema.
 These tests use the generated Python client for normal operations and raw
 HTTP only for schema-invalid requests. They cover the three verbs, the
 authority rules, the storage class rules and the input the controller refuses.
@@ -60,14 +70,14 @@ import uuid
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import (
+from calycopis_adminapi_client.exceptions import (
     ConflictException,
     ForbiddenException,
     NotFoundException,
     UnauthorizedException,
 )
-from calycopis_cecrops_client.models import (
-    CecropsStoragePoolCreate,
+from calycopis_adminapi_client.models import (
+    AdminStoragePoolCreate,
 )
 from calycopis_conftest import raw_admin_request
 
@@ -84,12 +94,12 @@ def _create_pool(
     description: str = "A test storage pool.",
 ):
     """Create a storage pool as the admin and return the generated model."""
-    request = CecropsStoragePoolCreate(
+    request = AdminStoragePoolCreate(
         name=name,
         description=description,
     )
     if storage_class is not None:
-        request = CecropsStoragePoolCreate(
+        request = AdminStoragePoolCreate(
             name=name,
             description=description,
             storage_class=storage_class,
@@ -105,7 +115,7 @@ def test_admin_can_create_a_bind_pool(admin_client):
     """The admin creates a bind pool, and the response describes it."""
     name = _pool_name()
     response = admin_client.storage_pools.storage_pool_create_with_http_info(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name=name,
             description="A test storage pool.",
             storage_class="BIND",
@@ -188,7 +198,7 @@ def test_unauthenticated_request_is_401(anonymous_admin_client):
         lambda: anonymous_admin_client.storage_pools.storage_pool_list(),
         lambda: anonymous_admin_client.storage_pools.storage_pool_select(unknown),
         lambda: anonymous_admin_client.storage_pools.storage_pool_create(
-            CecropsStoragePoolCreate(name=_pool_name())
+            AdminStoragePoolCreate(name=_pool_name())
         ),
     ]
     for call in calls:
@@ -203,7 +213,7 @@ def test_local_identity_is_403(alice_admin_client):
         lambda: alice_admin_client.storage_pools.storage_pool_list(),
         lambda: alice_admin_client.storage_pools.storage_pool_select(unknown),
         lambda: alice_admin_client.storage_pools.storage_pool_create(
-            CecropsStoragePoolCreate(name=_pool_name())
+            AdminStoragePoolCreate(name=_pool_name())
         ),
     ]
     for call in calls:

@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 4,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -47,8 +57,8 @@ import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStora
 import net.ivoa.calycopis.broker.engine.entities.storage.pool.simple.SimpleStorageResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePoolCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsStoragePoolUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePoolCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminStoragePoolUpdate;
 
 /**
  * Admin operations for storage pools.
@@ -71,7 +81,7 @@ public class StoragePoolAdminService
      * Create a storage pool.
      *
      */
-    public SimpleStorageResourcePoolEntity create(final CecropsStoragePoolCreate request)
+    public SimpleStorageResourcePoolEntity create(final AdminStoragePoolCreate request)
         {
         String name = request.getName();
         if (name == null || name.isBlank())
@@ -146,7 +156,7 @@ public class StoragePoolAdminService
      */
     public SimpleStorageResourcePoolEntity update(
         final UUID identifier,
-        final CecropsStoragePoolUpdate request
+        final AdminStoragePoolUpdate request
         ){
         SimpleStorageResourcePoolEntity entity = this.select(
             identifier

@@ -58,6 +58,16 @@
 #       "value": 66,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -66,7 +76,7 @@
 """
 Integration tests for the admin storage allocation endpoints.
 
-The admin allocation API is generated from the Calycopis-cecrops schema.
+The admin allocation API is generated from the Calycopis-adminapi schema.
 These tests use the generated Python client for normal operations and raw
 HTTP only for schema-invalid requests and the non-followed 303 redirect.
 They cover the collection under a storage pool, the item by UUID, the authority
@@ -86,16 +96,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import (
+from calycopis_adminapi_client.exceptions import (
     ConflictException,
     ForbiddenException,
     NotFoundException,
     UnauthorizedException,
 )
-from calycopis_cecrops_client.models import (
-    CecropsStorageAllocationCreate,
-    CecropsStorageAllocationUpdate,
-    CecropsStoragePoolCreate,
+from calycopis_adminapi_client.models import (
+    AdminStorageAllocationCreate,
+    AdminStorageAllocationUpdate,
+    AdminStoragePoolCreate,
 )
 from calycopis_conftest import raw_admin_request
 from calycopis_openapi_client.models import (
@@ -127,12 +137,12 @@ def _pool_name() -> str:
 
 def _create_pool(admin_client, name: str, storage_class=None):
     """Create a storage pool and return its identifier and model."""
-    request = CecropsStoragePoolCreate(
+    request = AdminStoragePoolCreate(
         name=name,
         description="A pool for storage allocation tests.",
     )
     if storage_class is not None:
-        request = CecropsStoragePoolCreate(
+        request = AdminStoragePoolCreate(
             name=name,
             description="A pool for storage allocation tests.",
             storage_class=storage_class,
@@ -151,7 +161,7 @@ def _create_allocation(
     """Create an allocation, follow its redirect, and return the allocation."""
     return admin_client.create_storage_allocation(
         pool_uuid,
-        CecropsStorageAllocationCreate(
+        AdminStorageAllocationCreate(
             size=size,
             start=start,
             end=end,
@@ -170,7 +180,7 @@ def _update_allocation(admin_client, allocation_uuid, size, start, end):
     """Update one allocation."""
     return admin_client.storage_allocations.storage_allocation_update(
         allocation_uuid,
-        CecropsStorageAllocationUpdate(
+        AdminStorageAllocationUpdate(
             kind="uri:storage-allocation-update",
             size=size,
             start=start,
@@ -432,7 +442,7 @@ def test_unknown_pool_and_allocation_are_not_found(admin_client):
     with pytest.raises(NotFoundException):
         admin_client.storage_allocations.storage_pool_allocation_create(
             missing,
-            CecropsStorageAllocationCreate(size=1),
+            AdminStorageAllocationCreate(size=1),
         )
     with pytest.raises(NotFoundException):
         admin_client.storage_allocations.storage_allocation_select(missing)
@@ -486,7 +496,7 @@ def test_admin_allocation_endpoints_require_authentication(
 ):
     """Every allocation verb is 401 without credentials and 403 for a user."""
     missing = uuid.uuid4()
-    update = CecropsStorageAllocationUpdate(
+    update = AdminStorageAllocationUpdate(
         kind="uri:storage-allocation-update",
         size=1,
     )

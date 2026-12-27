@@ -38,6 +38,16 @@
 #       "value": 66,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 8,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -45,7 +55,7 @@
 """
 Integration tests for the admin compute pool endpoints.
 
-The admin pool API is generated from the Calycopis-cecrops schema.
+The admin pool API is generated from the Calycopis-adminapi schema.
 These tests use the generated Python client for normal operations and raw
 HTTP only for schema-invalid requests. They cover the three verbs, the
 authority rules, and the input the controller refuses.
@@ -60,14 +70,14 @@ import uuid
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import (
+from calycopis_adminapi_client.exceptions import (
     ConflictException,
     ForbiddenException,
     NotFoundException,
     UnauthorizedException,
 )
-from calycopis_cecrops_client.models import (
-    CecropsComputePoolCreate,
+from calycopis_adminapi_client.models import (
+    AdminComputePoolCreate,
 )
 from calycopis_conftest import raw_admin_request
 
@@ -80,7 +90,7 @@ def _pool_name() -> str:
 def _create_pool(admin_client, name: str, description: str = "A test pool."):
     """Create a pool as the admin and return the generated model."""
     return admin_client.compute_pools.compute_pool_create(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description=description,
         )
@@ -95,7 +105,7 @@ def test_admin_can_create_a_pool(admin_client):
     """The admin creates a pool, and the response describes it."""
     name = _pool_name()
     response = admin_client.compute_pools.compute_pool_create_with_http_info(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description="The pool this test created.",
         )
@@ -136,7 +146,7 @@ def test_unauthenticated_request_is_401(anonymous_admin_client):
         lambda: anonymous_admin_client.compute_pools.compute_pool_list(),
         lambda: anonymous_admin_client.compute_pools.compute_pool_select(unknown),
         lambda: anonymous_admin_client.compute_pools.compute_pool_create(
-            CecropsComputePoolCreate(name=_pool_name())
+            AdminComputePoolCreate(name=_pool_name())
         ),
     ]
     for call in calls:
@@ -155,7 +165,7 @@ def test_local_identity_is_403(alice_admin_client):
         lambda: alice_admin_client.compute_pools.compute_pool_list(),
         lambda: alice_admin_client.compute_pools.compute_pool_select(unknown),
         lambda: alice_admin_client.compute_pools.compute_pool_create(
-            CecropsComputePoolCreate(name=_pool_name())
+            AdminComputePoolCreate(name=_pool_name())
         ),
     ]
     for call in calls:
