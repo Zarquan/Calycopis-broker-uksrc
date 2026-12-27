@@ -48,6 +48,16 @@
 #       "value": 25,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -64,9 +74,9 @@ pool.
 
 import uuid
 
-from calycopis_cecrops_client.models import (
-    CecropsStoragePoolCreate,
-    CecropsStoragePoolUpdate,
+from calycopis_adminapi_client.models import (
+    AdminStoragePoolCreate,
+    AdminStoragePoolUpdate,
 )
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
@@ -137,7 +147,7 @@ def _set_storage_pool_enabled(admin_client, pool_uuid, enabled):
     """Change a storage pool's enabled flag through the generated client."""
     admin_client.storage_pools.storage_pool_update(
         pool_uuid,
-        CecropsStoragePoolUpdate(
+        AdminStoragePoolUpdate(
             kind="uri:storage-pool-update",
             enabled=enabled,
         ),
@@ -199,7 +209,7 @@ def test_volume_pool_without_capacity_is_rejected(
     assert volume_pool is not None
 
     empty_pool = admin_client.storage_pools.storage_pool_create(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name="states-capacity-" + uuid.uuid4().hex[:8],
             description="A storage pool without an allocation.",
             storage_class="VOLUME",

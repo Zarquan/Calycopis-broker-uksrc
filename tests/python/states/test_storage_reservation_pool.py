@@ -48,6 +48,16 @@
 #       "value": 17,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -64,7 +74,7 @@ data, so the two classes come from the two linker paths.
 
 import uuid
 
-from calycopis_cecrops_client.models import CecropsStoragePoolCreate
+from calycopis_adminapi_client.models import AdminStoragePoolCreate
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -136,7 +146,7 @@ def _submit_offer(client, name, location):
 def _create_storage_pool(admin_client, name, storage_class):
     """Create a named storage pool through the generated admin client."""
     return admin_client.storage_pools.storage_pool_create(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name=name,
             description=name,
             storage_class=storage_class,

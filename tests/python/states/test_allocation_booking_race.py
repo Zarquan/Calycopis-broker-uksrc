@@ -48,6 +48,16 @@
 #       "value": 37,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 6,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -70,11 +80,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import ApiException as CecropsApiException
-from calycopis_cecrops_client.models import (
-    CecropsStorageAllocationCreate,
-    CecropsStoragePoolCreate,
-    CecropsStoragePoolUpdate,
+from calycopis_adminapi_client.exceptions import ApiException as AdminApiException
+from calycopis_adminapi_client.models import (
+    AdminStorageAllocationCreate,
+    AdminStoragePoolCreate,
+    AdminStoragePoolUpdate,
 )
 from calycopis_conftest import CALYCOPIS_URL
 from calycopis_openapi_client.models import (
@@ -153,7 +163,7 @@ def _make_request(name):
 
 def _create_pool_and_allocation(admin_client):
     pool = admin_client.storage_pools.storage_pool_create(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name="storage-race-alloc-" + uuid.uuid4().hex[:8],
             description="A one-GiB allocation race pool.",
             storage_class="VOLUME",
@@ -161,7 +171,7 @@ def _create_pool_and_allocation(admin_client):
     )
     allocation = admin_client.create_storage_allocation(
         pool.uuid,
-        CecropsStorageAllocationCreate(
+        AdminStorageAllocationCreate(
             size=1,
             start=datetime(1970, 1, 1, tzinfo=timezone.utc),
         ),
@@ -172,7 +182,7 @@ def _create_pool_and_allocation(admin_client):
 def _set_enabled(admin_client, pool_uuid, enabled):
     admin_client.storage_pools.storage_pool_update(
         pool_uuid,
-        CecropsStoragePoolUpdate(
+        AdminStoragePoolUpdate(
             kind="uri:storage-pool-update",
             enabled=enabled,
         ),
@@ -184,7 +194,7 @@ def _delete_status(admin_client, identifier):
     try:
         admin_client.storage_allocations.storage_allocation_delete(identifier)
         return 204
-    except CecropsApiException as error:
+    except AdminApiException as error:
         return error.status
 
 

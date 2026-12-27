@@ -48,6 +48,16 @@
 #       "value": 47,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 9,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -64,13 +74,13 @@ disable every pool they create before they finish.
 
 import uuid
 
-from calycopis_cecrops_client.models import (
-    CecropsComputeAllocationCreate,
-    CecropsComputeMemoryCeilingPolicyCreate,
-    CecropsComputeMemoryFloorPolicyCreate,
-    CecropsComputePoolCreate,
-    CecropsComputePoolUpdate,
-    CecropsComputePolicyCreate,
+from calycopis_adminapi_client.models import (
+    AdminComputeAllocationCreate,
+    AdminComputeMemoryCeilingPolicyCreate,
+    AdminComputeMemoryFloorPolicyCreate,
+    AdminComputePoolCreate,
+    AdminComputePoolUpdate,
+    AdminComputePolicyCreate,
 )
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
@@ -103,7 +113,7 @@ def _default_pool(admin_client):
 def _create_pool(admin_client, name, priority):
     """Create an enabled pool at the given priority and return its identifier."""
     pool = admin_client.compute_pools.compute_pool_create(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description="A pool for policy routing tests.",
         )
@@ -116,14 +126,14 @@ def _create_allocation(admin_client, pool_uuid, cores, memory):
     """Create an unbounded allocation for a pool."""
     admin_client.create_compute_allocation(
         pool_uuid,
-        CecropsComputeAllocationCreate(
+        AdminComputeAllocationCreate(
             cores=cores,
             memory=memory,
         ),
     )
 
 
-def _create_policy(admin_client, pool_uuid, policy: CecropsComputePolicyCreate):
+def _create_policy(admin_client, pool_uuid, policy: AdminComputePolicyCreate):
     """Create a policy for a pool."""
     admin_client.compute_policies.compute_pool_policy_create(
         pool_uuid,
@@ -135,7 +145,7 @@ def _set_pool(admin_client, pool_uuid, priority, enabled):
     """Set a pool's priority and enabled flag."""
     admin_client.compute_pools.compute_pool_update(
         pool_uuid,
-        CecropsComputePoolUpdate(
+        AdminComputePoolUpdate(
             kind="uri:compute-pool-update",
             priority=priority,
             enabled=enabled,
@@ -212,7 +222,7 @@ def test_memory_floor_and_ceiling_route_to_the_right_pool(
         _create_policy(
             admin_client,
             high_pool,
-            CecropsComputeMemoryFloorPolicyCreate(
+            AdminComputeMemoryFloorPolicyCreate(
                 kind="memory-floor",
                 name="floor-8",
                 minimum_memory=8,
@@ -224,7 +234,7 @@ def test_memory_floor_and_ceiling_route_to_the_right_pool(
         _create_policy(
             admin_client,
             low_pool,
-            CecropsComputeMemoryCeilingPolicyCreate(
+            AdminComputeMemoryCeilingPolicyCreate(
                 kind="memory-ceiling",
                 name="ceiling-4",
                 maximum_memory=4,

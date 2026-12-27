@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 2,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -58,8 +68,8 @@ import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemDetailsAdvice;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemDetailsFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.api.AdminApiController;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsIdentityCreate;
+import net.ivoa.calycopis.adminapi.spring.api.AdminApiController;
+import net.ivoa.calycopis.adminapi.spring.model.AdminIdentityCreate;
 
 /**
  * Tests the generated admin controller, validation and problem mapping.
@@ -189,7 +199,7 @@ public class AdminApiControllerTest
         Mockito.when(
             this.identityService.create(
                 Mockito.any(
-                    CecropsIdentityCreate.class
+                    AdminIdentityCreate.class
                     )
                 )
             ).thenThrow(
@@ -238,7 +248,7 @@ public class AdminApiControllerTest
         Mockito.when(
             this.identityService.create(
                 Mockito.any(
-                    CecropsIdentityCreate.class
+                    AdminIdentityCreate.class
                     )
                 )
             ).thenReturn(

@@ -58,6 +58,16 @@
 #       "value": 7,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -77,7 +87,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from calycopis_cecrops_client.models import CecropsStoragePoolUpdate
+from calycopis_adminapi_client.models import AdminStoragePoolUpdate
 from calycopis_openapi_client.exceptions import BadRequestException
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
@@ -291,7 +301,7 @@ def test_storage_failure_rejects_and_releases(client, database, admin_client):
 
     admin_client.storage_pools.storage_pool_update(
         bind_pool,
-        CecropsStoragePoolUpdate(
+        AdminStoragePoolUpdate(
             kind="uri:storage-pool-update",
             enabled=False,
         ),
@@ -344,7 +354,7 @@ def test_storage_failure_rejects_and_releases(client, database, admin_client):
     finally:
         admin_client.storage_pools.storage_pool_update(
             bind_pool,
-            CecropsStoragePoolUpdate(
+            AdminStoragePoolUpdate(
                 kind="uri:storage-pool-update",
                 enabled=True,
             ),

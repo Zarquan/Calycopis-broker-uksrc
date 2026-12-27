@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 2,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -51,8 +61,8 @@ import net.ivoa.calycopis.broker.engine.entities.compute.simple.SimpleComputeRes
 import net.ivoa.calycopis.broker.engine.functional.booking.BookingTransactionHandler;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocationCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputeAllocationUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocationCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputeAllocationUpdate;
 
 /**
  * Admin operations for compute allocations.
@@ -106,7 +116,7 @@ public class ComputeAllocationAdminService
      */
     public SimpleComputeAllocationEntity create(
         final UUID poolIdentifier,
-        final CecropsComputeAllocationCreate request
+        final AdminComputeAllocationCreate request
         ){
         SimpleComputeResourcePoolEntity pool = this.findPool(
             poolIdentifier
@@ -168,7 +178,7 @@ public class ComputeAllocationAdminService
      */
     public SimpleComputeAllocationEntity update(
         final UUID identifier,
-        final CecropsComputeAllocationUpdate request
+        final AdminComputeAllocationUpdate request
         ){
         AllocationValues values = validate(
             request.getCores(),

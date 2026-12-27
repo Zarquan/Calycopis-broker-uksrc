@@ -48,6 +48,16 @@
 #       "value": 26,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 5,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -73,11 +83,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from calycopis_cecrops_client.models import (
-    CecropsComputeAllocationCreate,
-    CecropsComputePoolCreate,
-    CecropsStorageAllocationCreate,
-    CecropsStoragePoolCreate,
+from calycopis_adminapi_client.models import (
+    AdminComputeAllocationCreate,
+    AdminComputePoolCreate,
+    AdminStorageAllocationCreate,
+    AdminStoragePoolCreate,
 )
 
 METRICS_PATH = "/actuator/prometheus"
@@ -150,7 +160,7 @@ def _create_pool(admin_client):
     """Create an isolated pool and return its name and identifier."""
     name = "metrics-pool-" + uuid.uuid4().hex[:12]
     pool = admin_client.compute_pools.compute_pool_create(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description="A pool for Prometheus metrics tests.",
         )
@@ -163,7 +173,7 @@ def _create_allocation(admin_client, pool_uuid, cores, memory_gib):
     now = datetime.now(timezone.utc)
     admin_client.create_compute_allocation(
         pool_uuid,
-        CecropsComputeAllocationCreate(
+        AdminComputeAllocationCreate(
             cores=cores,
             memory=memory_gib,
             start=now - timedelta(hours=1),
@@ -176,7 +186,7 @@ def _create_storage_pool(admin_client):
     """Create an isolated storage pool and return its name and identifier."""
     name = "storage-metrics-pool-" + uuid.uuid4().hex[:12]
     pool = admin_client.storage_pools.storage_pool_create(
-        CecropsStoragePoolCreate(
+        AdminStoragePoolCreate(
             name=name,
             description="A storage pool for Prometheus metrics tests.",
             storage_class="VOLUME",
@@ -190,7 +200,7 @@ def _create_storage_allocation(admin_client, pool_uuid, size_gib):
     now = datetime.now(timezone.utc)
     admin_client.create_storage_allocation(
         pool_uuid,
-        CecropsStorageAllocationCreate(
+        AdminStorageAllocationCreate(
             size=size_gib,
             start=now - timedelta(hours=1),
             end=now + timedelta(hours=1),

@@ -48,6 +48,16 @@
 #       "value": 70,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 4,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -56,7 +66,7 @@
 """
 Integration tests for the admin compute allocation endpoints.
 
-The admin allocation API is generated from the Calycopis-cecrops schema.
+The admin allocation API is generated from the Calycopis-adminapi schema.
 These tests use the generated Python client for normal operations and raw
 HTTP only for schema-invalid requests and the non-followed 303 redirect.
 They cover the collection under a pool, the item by UUID, the authority rules,
@@ -75,16 +85,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from calycopis_cecrops_client.exceptions import (
+from calycopis_adminapi_client.exceptions import (
     ConflictException,
     ForbiddenException,
     NotFoundException,
     UnauthorizedException,
 )
-from calycopis_cecrops_client.models import (
-    CecropsComputeAllocationCreate,
-    CecropsComputeAllocationUpdate,
-    CecropsComputePoolCreate,
+from calycopis_adminapi_client.models import (
+    AdminComputeAllocationCreate,
+    AdminComputeAllocationUpdate,
+    AdminComputePoolCreate,
 )
 from calycopis_conftest import raw_admin_request
 from calycopis_openapi_client.models import (
@@ -121,7 +131,7 @@ def _pool_name() -> str:
 def _create_pool(admin_client, name: str):
     """Create a pool and return its identifier."""
     return admin_client.compute_pools.compute_pool_create(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description="A pool for allocation tests.",
         )
@@ -147,7 +157,7 @@ def _create_allocation(
     """Create an allocation, follow its redirect, and return the allocation."""
     return admin_client.create_compute_allocation(
         pool_uuid,
-        CecropsComputeAllocationCreate(
+        AdminComputeAllocationCreate(
             cores=cores,
             memory=memory,
             start=start,
@@ -160,7 +170,7 @@ def _resize_allocation(admin_client, identifier, cores, memory, start, end):
     """Change an allocation's sizes and window."""
     return admin_client.compute_allocations.compute_allocation_update(
         identifier,
-        CecropsComputeAllocationUpdate(
+        AdminComputeAllocationUpdate(
             kind="uri:compute-allocation-update",
             cores=cores,
             memory=memory,
@@ -380,12 +390,12 @@ def test_unauthenticated_request_is_401(anonymous_admin_client):
         lambda: anonymous_admin_client.compute_allocations.compute_pool_allocation_list(pool),
         lambda: anonymous_admin_client.compute_allocations.compute_pool_allocation_create(
             pool,
-            CecropsComputeAllocationCreate(cores=1, memory=1),
+            AdminComputeAllocationCreate(cores=1, memory=1),
         ),
         lambda: anonymous_admin_client.compute_allocations.compute_allocation_select(unknown),
         lambda: anonymous_admin_client.compute_allocations.compute_allocation_update(
             unknown,
-            CecropsComputeAllocationUpdate(
+            AdminComputeAllocationUpdate(
                 kind="uri:compute-allocation-update",
                 cores=1,
                 memory=1,
@@ -406,12 +416,12 @@ def test_local_identity_is_403(alice_admin_client):
         lambda: alice_admin_client.compute_allocations.compute_pool_allocation_list(pool),
         lambda: alice_admin_client.compute_allocations.compute_pool_allocation_create(
             pool,
-            CecropsComputeAllocationCreate(cores=1, memory=1),
+            AdminComputeAllocationCreate(cores=1, memory=1),
         ),
         lambda: alice_admin_client.compute_allocations.compute_allocation_select(unknown),
         lambda: alice_admin_client.compute_allocations.compute_allocation_update(
             unknown,
-            CecropsComputeAllocationUpdate(
+            AdminComputeAllocationUpdate(
                 kind="uri:compute-allocation-update",
                 cores=1,
                 memory=1,

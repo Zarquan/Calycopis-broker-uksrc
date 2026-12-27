@@ -78,6 +78,16 @@
 #       "value": 12,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -94,7 +104,7 @@ openapi:
   spring:
     version: "1.0.11-SNAPSHOT"
 
-cecrops:
+adminapi:
   schema:
     version: "1.0.0"
 

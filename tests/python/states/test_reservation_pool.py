@@ -48,6 +48,16 @@
 #       "value": 23,
 #       "units": "%"
 #       }
+#     },
+#     {
+#     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+#     "name": "@deepseek-ai/dsh",
+#     "version": "0.2.2-rc.5",
+#     "model": "deepseek-flash",
+#     "contribution": {
+#       "value": 2,
+#       "units": "%"
+#       }
 #     }
 #   ]
 #
@@ -62,7 +72,7 @@ reservation view (see AGENTS.md).
 
 import uuid
 
-from calycopis_cecrops_client.models import CecropsComputePoolCreate
+from calycopis_adminapi_client.models import AdminComputePoolCreate
 from calycopis_openapi_client.models import (
     IvoaComponentMetadata,
     IvoaDockerImageSpec,
@@ -107,7 +117,7 @@ def _submit_offer(client, name):
 def _create_pool(admin_client, name):
     """Create a named compute pool through the generated admin client."""
     return admin_client.compute_pools.compute_pool_create(
-        CecropsComputePoolCreate(
+        AdminComputePoolCreate(
             name=name,
             description=name,
         )

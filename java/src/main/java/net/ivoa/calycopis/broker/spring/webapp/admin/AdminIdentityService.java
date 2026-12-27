@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 3,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -45,7 +55,7 @@ import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntity;
 import net.ivoa.calycopis.broker.engine.entities.identity.IdentityEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsIdentityCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminIdentityCreate;
 
 /**
  * Admin operations for local identities.
@@ -72,7 +82,7 @@ public class AdminIdentityService
      * Create a local identity.
      *
      */
-    public IdentityEntity create(final CecropsIdentityCreate request)
+    public IdentityEntity create(final AdminIdentityCreate request)
         {
         String username = request.getUsername();
         if (username == null || username.isBlank())

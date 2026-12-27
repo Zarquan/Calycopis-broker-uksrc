@@ -28,6 +28,16 @@
  *       "value": 100,
  *       "units": "%"
  *       }
+ *     },
+ *     {
+ *     "interval": "2026-12-27T06:45:13/2026-12-27T07:14:23",
+ *     "name": "@deepseek-ai/dsh",
+ *     "version": "0.2.2-rc.5",
+ *     "model": "deepseek-flash",
+ *     "contribution": {
+ *       "value": 4,
+ *       "units": "%"
+ *       }
  *     }
  *   ]
  *
@@ -46,8 +56,8 @@ import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleCompu
 import net.ivoa.calycopis.broker.engine.entities.compute.pool.simple.SimpleComputeResourcePoolEntityFactory;
 import net.ivoa.calycopis.broker.spring.webapp.error.BrokerProblemException;
 import net.ivoa.calycopis.broker.spring.webapp.error.ProblemType;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePoolCreate;
-import net.ivoa.calycopis.cecrops.spring.model.CecropsComputePoolUpdate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePoolCreate;
+import net.ivoa.calycopis.adminapi.spring.model.AdminComputePoolUpdate;
 
 /**
  * Admin operations for compute pools.
@@ -70,7 +80,7 @@ public class ComputePoolAdminService
      * Create a compute pool.
      *
      */
-    public SimpleComputeResourcePoolEntity create(final CecropsComputePoolCreate request)
+    public SimpleComputeResourcePoolEntity create(final AdminComputePoolCreate request)
         {
         String name = request.getName();
         if (name == null || name.isBlank())
@@ -136,7 +146,7 @@ public class ComputePoolAdminService
      */
     public SimpleComputeResourcePoolEntity update(
         final UUID identifier,
-        final CecropsComputePoolUpdate request
+        final AdminComputePoolUpdate request
         ){
         SimpleComputeResourcePoolEntity entity = this.select(
             identifier
