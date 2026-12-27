@@ -110,8 +110,8 @@ Success means:
 
 ## Status
 
-status: in-progress
-details: Implemented on branch `20261227-zrq-adminapi-packages`; not committed yet. Java tests pass (230) and Python `any`/`mock` suites pass (225). The `states` suite gives the same result on this branch and on `main` (10 passed, 9 failed, 9 skipped), so those failures are pre-existing in this environment and are not caused by this change. The states failures are tracked in #274. The docker suite was not run. Commit and PR are pending.
+status: implemented
+details: Implemented in [`2b32cb9b`](https://github.com/Zarquan/Calycopis-broker-uksrc/commit/2b32cb9bc30c78aaaec4ea5b7a2bfdc9377b1489) and opened as [PR #275](https://github.com/uksrc/Calycopis-broker/pull/275). Java tests (230) and Python `any`/`mock` suites (225) pass. The `states` suite result matches `main` (10 passed, 9 failed, 9 skipped); those failures are pre-existing and tracked in #274. The docker suite was not run.
 
 ## AIMetrics
 
@@ -164,6 +164,16 @@ AIMetrics: [
     "model": "deepseek-flash",
     "contribution": {
       "value": 2,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-27T07:43:26",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-flash",
+    "contribution": {
+      "value": 4,
       "units": "%"
       }
     }
