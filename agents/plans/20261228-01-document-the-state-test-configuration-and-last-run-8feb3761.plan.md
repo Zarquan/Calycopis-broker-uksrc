@@ -75,9 +75,12 @@ Success means:
 
 ## Status
 
-status: in-progress
-details: README and plan drafted on branch `20261228-zrq-states-readme`; the
-  commit, pull request and issue #274 closure are pending.
+status: implemented
+details: Added the README in commit
+  [`9445b810`](https://github.com/Zarquan/Calycopis-broker-uksrc/commit/9445b810dca954d2a8713ac29c4181b6e1574f4c)
+  and opened as [PR #276](https://github.com/uksrc/Calycopis-broker/pull/276).
+  Issue #274 was closed with a comment linking the README. No tests were rerun
+  for this documentation-only change.
 
 ## AIMetrics
 
@@ -90,6 +93,16 @@ AIMetrics: [
     "model": "deepseek-flash",
     "contribution": {
       "value": 100,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-28T14:25:26",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-flash",
+    "contribution": {
+      "value": 2,
       "units": "%"
       }
     }
