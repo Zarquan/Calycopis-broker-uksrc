@@ -251,7 +251,7 @@ These extensions do not change the initial scope.
 ## Status
 
 status: pending
-details: Staged in `Calycopis-broker`; target repository not yet created.
+details: Repository setup verified on 2026-12-29: `uksrc/Calycopis-broker-tools`, fork `Zarquan/Calycopis-broker-tools`, clone `/Calycopis/Calycopis-broker-tools`, fork/upstream remotes, DSH mount and `CALYCOPIS_BROKER_TOOLS_CODE`. The target repository still has only its initial README and LICENSE; the plan has not been copied into it and implementation has not started. GitHub Actions secret access could not be verified with the available token.
 
 ## AIMetrics
 
@@ -264,6 +264,16 @@ AIMetrics: [
     "model": "deepseek-flash",
     "contribution": {
       "value": 100,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-29T06:42:34",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-flash",
+    "contribution": {
+      "value": 2,
       "units": "%"
       }
     }
