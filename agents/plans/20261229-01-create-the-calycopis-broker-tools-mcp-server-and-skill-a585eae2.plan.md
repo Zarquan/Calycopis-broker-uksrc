@@ -250,8 +250,8 @@ These extensions do not change the initial scope.
 
 ## Status
 
-status: pending
-details: Repository setup verified on 2026-12-29: `uksrc/Calycopis-broker-tools`, fork `Zarquan/Calycopis-broker-tools`, clone `/Calycopis/Calycopis-broker-tools`, fork/upstream remotes, DSH mount and `CALYCOPIS_BROKER_TOOLS_CODE`. The target repository still has only its initial README and LICENSE; the plan has not been copied into it and implementation has not started. GitHub Actions secret access could not be verified with the available token.
+status: implemented
+details: Implemented in `Calycopis-broker-tools`; the canonical target [plan](https://github.com/uksrc/Calycopis-broker-tools/blob/main/agents/plans/20261229-01-create-the-calycopis-broker-tools-mcp-server-and-skill-a585eae2.plan.md) records the full implementation. The implementation commit is [`336d3cf`](https://github.com/uksrc/Calycopis-broker-tools/commit/336d3cf); it was merged in [`d071ada`](https://github.com/uksrc/Calycopis-broker-tools/commit/d071ada) via [PR #1](https://github.com/uksrc/Calycopis-broker-tools/pull/1), and the plan-status update was merged via [PR #2](https://github.com/uksrc/Calycopis-broker-tools/pull/2). Unit, protocol and live broker checks passed, the Actions secrets were confirmed, and the [publish job](https://github.com/uksrc/Calycopis-broker-tools/actions/runs/52473639530/job/162331523589) published [`calycopis_broker_tools-0.1.0.dev0-py3-none-any.whl`](https://repo.dev.uksrc.org/repository/localpypi/packages/calycopis-broker-tools/0.1.0.dev0/calycopis_broker_tools-0.1.0.dev0-py3-none-any.whl). The generated-client issue remains open as [uksrc/Calycopis-openapi#51](https://github.com/uksrc/Calycopis-openapi/issues/51).
 
 ## AIMetrics
 
@@ -269,6 +269,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-29T06:42:34",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-flash",
+    "contribution": {
+      "value": 2,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-29T13:21:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-flash",

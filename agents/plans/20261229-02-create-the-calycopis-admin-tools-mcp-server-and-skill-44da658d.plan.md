@@ -250,8 +250,8 @@ logged, and tool output never echoes authorization headers.
 
 ## Status
 
-status: pending
-details: Repository setup verified on 2026-12-29: `uksrc/Calycopis-admin-tools`, fork `Zarquan/Calycopis-admin-tools`, clone `/Calycopis/Calycopis-admin-tools`, fork/upstream remotes, DSH mount and `CALYCOPIS_ADMIN_TOOLS_CODE`. The target repository still has only its initial README and LICENSE; the plan has not been copied into it and implementation has not started. GitHub Actions secret access could not be verified with the available token.
+status: implemented
+details: Implemented in `Calycopis-admin-tools`; the canonical target [plan](https://github.com/uksrc/Calycopis-admin-tools/blob/main/agents/plans/20261229-02-create-the-calycopis-admin-tools-mcp-server-and-skill-44da658d.plan.md) records the full implementation. The implementation is [`2f41b52`](https://github.com/uksrc/Calycopis-admin-tools/commit/2f41b52), with plan updates in [`1c6d8ed`](https://github.com/uksrc/Calycopis-admin-tools/commit/1c6d8ed) and [`206fe4c`](https://github.com/uksrc/Calycopis-admin-tools/commit/206fe4c), merged as [PR #1](https://github.com/uksrc/Calycopis-admin-tools/pull/1) in [`16eefa9`](https://github.com/uksrc/Calycopis-admin-tools/commit/16eefa9); the plan-status update was merged via [PR #2](https://github.com/uksrc/Calycopis-admin-tools/pull/2) in [`c072d98`](https://github.com/uksrc/Calycopis-admin-tools/commit/c072d98). Unit and protocol tests passed (50 passed, 1 skipped), the Actions secrets were confirmed, and the [publish job](https://github.com/uksrc/Calycopis-admin-tools/actions/runs/52526863470/job/162510815485) published [`calycopis_admin_tools-0.1.0.dev0-py3-none-any.whl`](https://repo.dev.uksrc.org/repository/localpypi/packages/calycopis-admin-tools/0.1.0.dev0/calycopis_admin_tools-0.1.0.dev0-py3-none-any.whl). The adminapi delete-operation feature request remains open as [uksrc/Calycopis-adminapi#8](https://github.com/uksrc/Calycopis-adminapi/issues/8).
 
 ## AIMetrics
 
@@ -269,6 +269,16 @@ AIMetrics: [
     },
     {
     "timestamp": "2026-12-29T06:42:34",
+    "name": "@deepseek-ai/dsh",
+    "version": "0.2.2-rc.5",
+    "model": "deepseek-flash",
+    "contribution": {
+      "value": 2,
+      "units": "%"
+      }
+    },
+    {
+    "timestamp": "2026-12-29T13:21:00",
     "name": "@deepseek-ai/dsh",
     "version": "0.2.2-rc.5",
     "model": "deepseek-flash",
